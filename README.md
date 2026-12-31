@@ -34,6 +34,15 @@ Starting with `2026.8.0`, releases use Home Assistant-style calendar versions: `
 
 Authentication is based on the algorithm advertised by the router challenge. The password is stored only in Home Assistant's config-entry storage. The temporary SID exists only in memory.
 
+## Use cases
+
+- See whether the internet connection is up and which uplink is active, and alert when the router fails over to cellular.
+- Watch cellular signal, traffic and temperature.
+- Receive and send SMS from automations.
+- Track which devices are connected for presence detection.
+
+Home Assistant 2026.12.2 or newer is required; it is the oldest version the test suite passes on.
+
 ## Installation
 
 ### HACS custom repository
@@ -72,6 +81,61 @@ The config flow requests:
 The default endpoint is `http://192.168.8.1/rpc`. The integration does not persist the SID.
 
 Using HTTPS is recommended when supported by the router. With HTTP, the administrator password-derived login exchange and SID travel over the local network without transport encryption.
+
+### Setup parameters
+
+| Field | Description |
+| --- | --- |
+| Host or IP address | Router hostname, IP address or full URL. Default `192.168.8.1`. |
+| Username | Router administrator, normally `root`. |
+| Admin password | Password of the router's admin web interface. |
+| Use HTTPS | Connect with HTTPS. Off by default. |
+| Verify TLS certificate | Reject certificates that cannot be verified. Off by default, as routers ship self-signed certificates. |
+
+A changed password prompts you to reauthenticate. To change the address or other connection settings, open the integration entry's menu and choose **Reconfigure**.
+
+### Options
+
+Under **Configure** on the integration entry:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| Polling interval (seconds) | 30 | 15 to 3600. |
+| Track connected clients | On | Create device trackers for clients. |
+| Track wired clients | On | Include Ethernet clients. |
+| Ignore randomized/local MAC addresses | Off | Skip locally administered wireless MAC addresses. |
+| Client detection time (seconds) | 300 | 30 to 3600. How long a missing client stays `home`. |
+
+## How data is updated
+
+The integration polls the router over its local API every 30 seconds by default. Nothing is pushed by the router, so changes and received SMS messages show up on the next poll. A successful control action is followed by a refresh (except reboot). If a poll fails, entities become unavailable and the failure is logged once until the router answers again.
+
+## Removal
+
+1. Open **Settings → Devices & services → GL.iNet Router**.
+2. Open the entry's menu and choose **Delete**.
+3. To remove the code too, delete it in HACS (or delete `custom_components/glinet_router`) and restart Home Assistant.
+
+Nothing is changed on the router.
+
+## Known limitations
+
+- The router is not discovered automatically; add it by address. If its address changes, use **Reconfigure** or a DHCP reservation.
+- Only the GL-X3000 on firmware 4.8.3 has been tested.
+- Data is only as fresh as the last poll.
+- SMS messages are limited to 160 characters.
+- The integration provides actions and the `glinet_router_sms_received` event, but no triggers or conditions of its own.
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| "Unable to connect to the router" | The router admin page opens from the Home Assistant network; the address and HTTPS setting are right. With a self-signed certificate, turn off certificate verification. |
+| "Authentication failed" | Sign in to the router admin page with the same username and password. |
+| An entity is missing | The router only reports it on some firmware or hardware. Some entities are disabled by default; enable them on the device page. |
+| No SMS event | The modem must support the SMS inbox. Messages already there at startup do not fire events. |
+
+For a bug report, include the diagnostics download from the integration entry's menu.
 
 ## GPS through gpsd
 
@@ -135,7 +199,7 @@ Connected clients are exposed as default-enabled `device_tracker` entities using
 - Normalized connection type (`wireless`, `wired`, `remote`, or `unknown`)
 - Blocked and remote-client status
 
-The platform polls the local `clients.get_list` RPC because GL.iNet firmware does not provide UniFi-style push events. A client that briefly disappears or reports offline remains `home` for the configured detection period (five minutes by default), then changes to `not_home`. Clients that are already historical/offline on the first poll do not create entities. The integration does not independently create a separate device-registry device for every client; Home Assistant may associate a tracker with an existing MAC-identified device.
+The platform polls the local `clients.get_list` RPC because GL.iNet firmware does not provide UniFi-style push events. A client that briefly disappears or reports offline remains `home` for the configured detection period (five minutes by default), then changes to `not_home`. Clients that are already historical/offline on the first poll do not create entities. Each tracker belongs to a device identified by the client's MAC address. A client that is no longer connected can be deleted from its device page; it is added again if it reconnects.
 
 Under **Settings → Devices & services → GL.iNet Router → Configure**, you can disable all client tracking, exclude wired clients, ignore randomized/locally administered wireless MAC addresses, or change the detection period. Client tracker states and attributes may be retained by Home Assistant Recorder; disable client tracking if you do not want those local identities stored. Existing entity-registry enable/disable choices are preserved across upgrades.
 
@@ -304,10 +368,11 @@ The routine cellular poll uses `modem.get_status`. SMS-capable routers also poll
 ## Development
 
 ```bash
-uv run --with pytest-homeassistant-custom-component --with passlib pytest -q
-uv run --with ruff ruff check .
-uv run --with ruff ruff format --check .
-python3 -m compileall -q custom_components
+uv sync --locked
+uv run --no-sync python scripts/run_tests.py -q --cov=custom_components.glinet_router
+uv run --no-sync mypy --strict custom_components/glinet_router
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
 ```
 
 Development and live verification do not require installing the integration into the production Home Assistant instance. No live SMS read or delete mutation was executed while developing the inbox controls; mutation payloads were implemented from the sanitized firmware audit.

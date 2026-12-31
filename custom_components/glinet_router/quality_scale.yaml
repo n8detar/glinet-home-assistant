@@ -1,0 +1,169 @@
+# Self-assessment against the Integration Quality Scale.
+# has-entity-name (Bronze) is todo, so manifest.json declares no quality_scale.
+rules:
+  # Bronze
+  action-setup:
+    status: done
+    comment: "SMS actions are registered in async_setup."
+  appropriate-polling:
+    status: done
+    comment: "Local polling, 30 s by default, minimum 15 s."
+  brands:
+    status: done
+    comment: "Custom integration: ships its own image in brand/ (Home Assistant 2026.3 and later). Nothing was submitted to home-assistant/brands."
+  common-modules:
+    status: done
+    comment: "coordinator.py and entity.py."
+  config-flow:
+    status: done
+    comment: "UI setup with data_description; data and options separated."
+  config-flow-test-coverage:
+    status: done
+    comment: "100% of config_flow.py."
+  dependency-transparency:
+    status: exempt
+    comment: "The rule does not apply without external dependencies: manifest requirements is empty. The API client and crypt hashing live in this repository and are not published on PyPI."
+  docs-actions:
+    status: done
+    comment: "README SMS actions and events."
+  docs-conditions:
+    status: exempt
+    comment: "The integration provides no conditions."
+  docs-high-level-description:
+    status: done
+    comment: "README introduction."
+  docs-installation-instructions:
+    status: done
+    comment: "README Installation."
+  docs-removal-instructions:
+    status: done
+    comment: "README Removal."
+  docs-triggers:
+    status: exempt
+    comment: "The integration provides no triggers; the SMS event is used with the event trigger."
+  entity-event-setup:
+    status: done
+    comment: "Entities subscribe through CoordinatorEntity."
+  entity-unique-id:
+    status: done
+    comment: "Router-scoped unique IDs."
+  has-entity-name:
+    status: todo
+    comment: "Client device trackers set has_entity_name False so existing entity names stay the same. All other entities use it."
+  runtime-data:
+    status: done
+    comment: "entry.runtime_data with a typed config entry."
+  test-before-configure:
+    status: done
+    comment: "The config flow reads from the router before creating an entry."
+  test-before-setup:
+    status: done
+    comment: "First refresh in async_setup_entry."
+  unique-config-entry:
+    status: done
+    comment: "Router identity as the unique ID."
+  # Silver
+  action-exceptions:
+    status: done
+    comment: "Translated errors for invalid input and router failures."
+  config-entry-unloading:
+    status: done
+    comment: "All platforms unload."
+  docs-configuration-parameters:
+    status: done
+    comment: "README Options."
+  docs-installation-parameters:
+    status: done
+    comment: "README Setup parameters."
+  entity-unavailable:
+    status: done
+    comment: "Coordinator availability; client trackers follow the same."
+  integration-owner:
+    status: done
+    comment: "codeowners in the manifest."
+  log-when-unavailable:
+    status: done
+    comment: "DataUpdateCoordinator logs once each way."
+  parallel-updates:
+    status: done
+    comment: "Set on every platform."
+  reauthentication-flow:
+    status: done
+    comment: "reauth_confirm step."
+  test-coverage:
+    status: done
+    comment: "Every module above 95%, enforced on the total in CI."
+  # Gold
+  devices:
+    status: done
+    comment: "Router device, and a MAC-connected device per tracked client."
+  diagnostics:
+    status: done
+    comment: "Allowlisted, redacted data."
+  discovery:
+    status: todo
+    comment: "No verified DHCP, zeroconf or SSDP matcher that ties a packet to the router identity used as unique ID."
+  discovery-update-info:
+    status: todo
+    comment: "Depends on discovery. Reconfigure changes the address by hand."
+  docs-data-update:
+    status: done
+    comment: "README How data is updated."
+  docs-examples:
+    status: done
+    comment: "README SMS forwarding automation."
+  docs-known-limitations:
+    status: done
+    comment: "README Known limitations."
+  docs-supported-devices:
+    status: done
+    comment: "README Compatibility."
+  docs-supported-functions:
+    status: done
+    comment: "README Entities and SMS actions."
+  docs-troubleshooting:
+    status: done
+    comment: "README Troubleshooting."
+  docs-use-cases:
+    status: done
+    comment: "README Use cases."
+  dynamic-devices:
+    status: done
+    comment: "New clients are added from the coordinator listener."
+  entity-category:
+    status: done
+    comment: "Configuration and diagnostic entities are categorised."
+  entity-device-class:
+    status: done
+    comment: "Used where one fits."
+  entity-disabled-by-default:
+    status: done
+    comment: "Signal sensors and disruptive controls are disabled; client trackers stay enabled, as before."
+  entity-translations:
+    status: done
+    comment: "strings.json; client tracker names are the client's own name."
+  exception-translations:
+    status: done
+    comment: "All raised Home Assistant errors use translation keys."
+  icon-translations:
+    status: done
+    comment: "icons.json."
+  reconfiguration-flow:
+    status: done
+    comment: "reconfigure step."
+  repair-issues:
+    status: exempt
+    comment: "No condition needs a repair: bad credentials use the reauthentication flow and connection failures are retried."
+  stale-devices:
+    status: done
+    comment: "async_remove_config_entry_device for disconnected clients; history alone cannot prove a client is gone."
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: "No external dependencies, which the rule names as not applicable. The in-repository client is asyncio; password hashing runs off the event loop."
+  inject-websession:
+    status: done
+    comment: "GLiNetApiClient takes Home Assistant's session."
+  strict-typing:
+    status: done
+    comment: "mypy --strict in CI. The core .strict-typing list and a library py.typed do not apply to a custom integration with an in-repository client."

@@ -3,22 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import GLiNetCoordinator
-from .entity import GLiNetEntity
+from .coordinator import GLiNetConfigEntry, GLiNetCoordinator
+from .entity import GLiNetEntity, async_add_when_supported
 from .models import PRIORITY_OPTIONS, WIFI_TX_POWER_OPTIONS
+
+PARALLEL_UPDATES = 1
 
 INTERNET_PRIORITY = SelectEntityDescription(
     key="internet_priority",
-    name="Internet priority",
-    icon="mdi:format-list-numbered",
 )
 
 
@@ -37,8 +35,6 @@ WIFI_TX_POWER_SELECTS: tuple[GLiNetWifiTxPowerDescription, ...] = (
         band="2g",
         capability="wifi_2g_tx_power",
         data_key="wifi_2g_tx_power",
-        name="2.4 GHz Wi-Fi TX power",
-        icon="mdi:signal",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -47,8 +43,6 @@ WIFI_TX_POWER_SELECTS: tuple[GLiNetWifiTxPowerDescription, ...] = (
         band="5g",
         capability="wifi_5g_tx_power",
         data_key="wifi_5g_tx_power",
-        name="5 GHz Wi-Fi TX power",
-        icon="mdi:signal",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -57,29 +51,37 @@ WIFI_TX_POWER_SELECTS: tuple[GLiNetWifiTxPowerDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: GLiNetConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up GL.iNet select entities."""
-    coordinator: GLiNetCoordinator = entry.runtime_data.coordinator
-    entities: list[SelectEntity] = []
-    if "multiwan" in coordinator.data.capabilities:
-        entities.append(GLiNetInternetPrioritySelect(coordinator, entry))
-    entities.extend(
-        GLiNetWifiTxPowerSelect(coordinator, entry, description)
-        for description in WIFI_TX_POWER_SELECTS
-        if description.capability in coordinator.data.capabilities
+    coordinator = entry.runtime_data.coordinator
+    async_add_when_supported(
+        entry,
+        coordinator,
+        async_add_entities,
+        (INTERNET_PRIORITY,),
+        lambda description: "multiwan" in coordinator.data.capabilities,
+        lambda description: GLiNetInternetPrioritySelect(coordinator, entry),
     )
-    async_add_entities(entities)
+    async_add_when_supported(
+        entry,
+        coordinator,
+        async_add_entities,
+        WIFI_TX_POWER_SELECTS,
+        lambda description: description.capability in coordinator.data.capabilities,
+        lambda description: GLiNetWifiTxPowerSelect(coordinator, entry, description),
+    )
 
 
 class GLiNetInternetPrioritySelect(GLiNetEntity, SelectEntity):
     """Switch Ethernet 1 and cellular between failover positions 2 and 3."""
 
-    _attr_options: ClassVar[list[str]] = list(PRIORITY_OPTIONS)
-
-    def __init__(self, coordinator: GLiNetCoordinator, entry: ConfigEntry) -> None:
+    def __init__(
+        self, coordinator: GLiNetCoordinator, entry: GLiNetConfigEntry
+    ) -> None:
         super().__init__(coordinator, entry, INTERNET_PRIORITY)
+        self._attr_options = list(PRIORITY_OPTIONS)
 
     @property
     def current_option(self) -> str | None:
@@ -100,16 +102,16 @@ class GLiNetInternetPrioritySelect(GLiNetEntity, SelectEntity):
 class GLiNetWifiTxPowerSelect(GLiNetEntity, SelectEntity):
     """Constrained transmit-power selector for one Wi-Fi band."""
 
-    _attr_options: ClassVar[list[str]] = list(WIFI_TX_POWER_OPTIONS)
     entity_description: GLiNetWifiTxPowerDescription
 
     def __init__(
         self,
         coordinator: GLiNetCoordinator,
-        entry: ConfigEntry,
+        entry: GLiNetConfigEntry,
         description: GLiNetWifiTxPowerDescription,
     ) -> None:
         super().__init__(coordinator, entry, description)
+        self._attr_options = list(WIFI_TX_POWER_OPTIONS)
 
     @property
     def current_option(self) -> str | None:

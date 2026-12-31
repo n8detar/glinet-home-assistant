@@ -1,0 +1,235 @@
+{
+  "entity": {
+    "sensor": {
+      "uptime": {
+        "default": "mdi:clock-outline"
+      },
+      "load_1m": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
+      "load_5m": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
+      "load_15m": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
+      "memory_usage": {
+        "default": "mdi:memory"
+      },
+      "flash_usage": {
+        "default": "mdi:harddisk"
+      },
+      "memory_free": {
+        "default": "mdi:memory"
+      },
+      "memory_total": {
+        "default": "mdi:memory"
+      },
+      "flash_free": {
+        "default": "mdi:harddisk"
+      },
+      "flash_total": {
+        "default": "mdi:harddisk"
+      },
+      "fan_rpm": {
+        "default": "mdi:fan"
+      },
+      "active_wan": {
+        "default": "mdi:wan"
+      },
+      "multiwan_mode": {
+        "default": "mdi:call-split"
+      },
+      "multiwan_sensitivity": {
+        "default": "mdi:gauge"
+      },
+      "active_sim": {
+        "default": "mdi:sim"
+      },
+      "cellular_carrier": {
+        "default": "mdi:access-point-network"
+      },
+      "cellular_network_type": {
+        "default": "mdi:signal-5g"
+      },
+      "cellular_bands": {
+        "default": "mdi:radio-tower"
+      },
+      "cellular_downlink_bandwidth": {
+        "default": "mdi:download-network"
+      },
+      "cellular_rsrp": {
+        "default": "mdi:signal"
+      },
+      "cellular_rsrq": {
+        "default": "mdi:signal"
+      },
+      "cellular_sinr": {
+        "default": "mdi:signal"
+      },
+      "cellular_rssi": {
+        "default": "mdi:signal"
+      },
+      "cellular_traffic_total": {
+        "default": "mdi:counter"
+      },
+      "unread_sms": {
+        "default": "mdi:message-badge"
+      },
+      "online_clients": {
+        "default": "mdi:devices"
+      },
+      "wireless_clients": {
+        "default": "mdi:wifi"
+      },
+      "wired_clients": {
+        "default": "mdi:ethernet"
+      },
+      "wifi_radios_enabled": {
+        "default": "mdi:wifi-cog"
+      },
+      "vpn_tunnels": {
+        "default": "mdi:vpn"
+      },
+      "firewall_rules": {
+        "default": "mdi:shield-check"
+      },
+      "port_forwards": {
+        "default": "mdi:lan-connect"
+      },
+      "router_mode": {
+        "default": "mdi:code-braces"
+      },
+      "tailscale_status_code": {
+        "default": "mdi:code-braces"
+      },
+      "ddns_status_code": {
+        "default": "mdi:code-braces"
+      },
+      "zerotier_status_code": {
+        "default": "mdi:code-braces"
+      }
+    },
+    "binary_sensor": {
+      "internet_connected": {
+        "default": "mdi:web"
+      },
+      "cellular_connected": {
+        "default": "mdi:signal-5g"
+      },
+      "repeater_healthy": {
+        "default": "mdi:wifi-sync"
+      },
+      "ethernet_1_healthy": {
+        "default": "mdi:ethernet"
+      },
+      "cellular_healthy": {
+        "default": "mdi:signal-5g"
+      },
+      "tethering_healthy": {
+        "default": "mdi:usb"
+      },
+      "ethernet_2_healthy": {
+        "default": "mdi:ethernet"
+      },
+      "tailscale_connected": {
+        "default": "mdi:vpn"
+      },
+      "vpn_client_enabled": {
+        "default": "mdi:vpn"
+      },
+      "adguard_running": {
+        "default": "mdi:shield-check"
+      },
+      "time_synchronized": {
+        "default": "mdi:clock-check"
+      },
+      "fan_running": {
+        "default": "mdi:fan"
+      },
+      "wifi_2g_enabled": {
+        "default": "mdi:wifi"
+      },
+      "wifi_5g_enabled": {
+        "default": "mdi:wifi"
+      },
+      "ddns_enabled": {
+        "default": "mdi:dns"
+      },
+      "zerotier_enabled": {
+        "default": "mdi:vpn"
+      },
+      "service_wgserver_running": {
+        "default": "mdi:vpn"
+      },
+      "service_ovpnserver_running": {
+        "default": "mdi:vpn"
+      },
+      "service_tor_running": {
+        "default": "mdi:incognito"
+      }
+    },
+    "button": {
+      "reboot_router": {
+        "default": "mdi:restart"
+      },
+      "reconnect_cellular": {
+        "default": "mdi:signal-5g"
+      },
+      "mark_all_sms_read": {
+        "default": "mdi:email-check-outline"
+      },
+      "delete_all_read_sms": {
+        "default": "mdi:delete-sweep-outline"
+      }
+    },
+    "select": {
+      "internet_priority": {
+        "default": "mdi:format-list-numbered"
+      },
+      "wifi_2g_tx_power": {
+        "default": "mdi:signal"
+      },
+      "wifi_5g_tx_power": {
+        "default": "mdi:signal"
+      }
+    },
+    "switch": {
+      "status_leds": {
+        "default": "mdi:led-on"
+      },
+      "wifi_2g_enabled_control": {
+        "default": "mdi:wifi"
+      },
+      "wifi_5g_enabled_control": {
+        "default": "mdi:wifi"
+      },
+      "adguard_enabled_control": {
+        "default": "mdi:shield-check"
+      },
+      "adguard_dns_control": {
+        "default": "mdi:dns"
+      },
+      "tailscale_enabled_control": {
+        "default": "mdi:vpn"
+      },
+      "tailscale_lan_access_control": {
+        "default": "mdi:lan-connect"
+      },
+      "tailscale_wan_access_control": {
+        "default": "mdi:wan"
+      }
+    }
+  },
+  "services": {
+    "send_sms": {
+      "service": "mdi:message-arrow-right"
+    },
+    "mark_sms_read": {
+      "service": "mdi:email-check-outline"
+    },
+    "delete_sms": {
+      "service": "mdi:delete-outline"
+    }
+  }
+}

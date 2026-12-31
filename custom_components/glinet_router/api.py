@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from typing import Any, Final, Protocol
+from typing import Any, Final
 
-from passlib.hash import md5_crypt, sha256_crypt, sha512_crypt
+from aiohttp import ClientSession, ClientTimeout
 
+from .crypt import md5_crypt, sha256_crypt, sha512_crypt
 from .models import (
     WIFI_TX_POWER_OPTIONS,
     RouterSnapshot,
@@ -43,28 +44,6 @@ class GLiNetRpcError(GLiNetError):
         self.message = message
 
 
-class _Response(Protocol):
-    """Subset of an aiohttp response used by the client."""
-
-    def raise_for_status(self) -> None: ...
-
-    async def json(self, *, content_type: str | None = None) -> dict[str, Any]: ...
-
-
-class _ResponseContext(Protocol):
-    """Async context manager returned by aiohttp post."""
-
-    async def __aenter__(self) -> _Response: ...
-
-    async def __aexit__(self, *args: object) -> None: ...
-
-
-class _Session(Protocol):
-    """Subset of aiohttp ClientSession used by the client."""
-
-    def post(self, url: str, **kwargs: Any) -> _ResponseContext: ...
-
-
 class GLiNetApiClient:
     """Asynchronous JSON-RPC client for GL.iNet firmware 4.x."""
 
@@ -74,7 +53,7 @@ class GLiNetApiClient:
         endpoint: str,
         username: str,
         password: str,
-        session: _Session,
+        session: ClientSession,
         timeout: float = 10.0,
     ) -> None:
         self._endpoint = endpoint
@@ -106,10 +85,15 @@ class GLiNetApiClient:
             self._endpoint,
             json=payload,
             headers={"Content-Type": "application/json"},
-            timeout=self._timeout,
+            timeout=ClientTimeout(total=self._timeout),
         ) as response:
             response.raise_for_status()
-            result = await response.json(content_type=None)
+            try:
+                result = await response.json(content_type=None)
+            except ValueError as err:
+                raise GLiNetError("Malformed response") from err
+        if not isinstance(result, dict):
+            raise GLiNetError("Malformed response")
         if error := result.get("error"):
             raise GLiNetRpcError(
                 error.get("code"), error.get("message", "Unknown error")
@@ -131,7 +115,8 @@ class GLiNetApiClient:
         if not isinstance(challenge, dict):
             raise GLiNetAuthenticationError("Malformed authentication challenge")
         try:
-            login_hash = build_login_hash(
+            login_hash = await asyncio.to_thread(
+                build_login_hash,
                 username=self._username,
                 password=self._password,
                 salt=str(challenge["salt"]),
@@ -220,7 +205,7 @@ class GLiNetApiClient:
             ("system_info", "system", "get_info"),
             ("system_status", "system", "get_status"),
         )
-        optional_specs = (
+        optional_specs: tuple[tuple[str, str, str], ...] = (
             ("fan_status", "fan", "get_status"),
             ("led_config", "led", "get_config"),
             ("wifi_config", "wifi", "get_config"),
@@ -489,11 +474,11 @@ class GLiNetApiClient:
 def _password_crypt(password: str, salt: str, algorithm: int) -> str:
     """Create the Unix crypt password requested by the challenge."""
     if algorithm == 1:
-        return md5_crypt.using(salt=salt).hash(password)
+        return md5_crypt(password, salt)
     if algorithm == 5:
-        return sha256_crypt.using(salt=salt, rounds=5000).hash(password)
+        return sha256_crypt(password, salt)
     if algorithm == 6:
-        return sha512_crypt.using(salt=salt, rounds=5000).hash(password)
+        return sha512_crypt(password, salt)
     raise GLiNetUnsupportedAlgorithm(f"Unsupported crypt algorithm: {algorithm}")
 
 
@@ -515,4 +500,4 @@ def build_login_hash(
         )
     digest = getattr(hashlib, normalized_hash)
     material = f"{username}:{cipher_password}:{nonce}".encode()
-    return digest(material).hexdigest()
+    return str(digest(material).hexdigest())
