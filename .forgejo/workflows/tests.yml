@@ -1,0 +1,47 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: docker
+    timeout-minutes: 20
+    container:
+      image: python:3.14-bookworm
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout exact head
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          git config --global --add safe.directory '*'
+          git init -q head && cd head
+          git remote add origin "$GITHUB_SERVER_URL/$REPO.git"
+          git -c http.extraHeader="$(printf '%s: %s %s' Authorization token "$TOKEN")" fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SHA"
+      - name: Install
+        run: |
+          set -eu
+          cd head
+          pip install -q uv
+          uv sync --locked
+      - name: Lint and types
+        run: |
+          set -eu
+          cd head
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+          uv run --no-sync mypy --strict custom_components/glinet_router
+      - name: Tests
+        run: |
+          set -eu
+          cd head
+          uv run --no-sync python scripts/run_tests.py -q --cov=custom_components.glinet_router --cov-report=term-missing --cov-fail-under=95
