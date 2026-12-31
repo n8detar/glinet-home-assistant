@@ -51,7 +51,8 @@ async def async_setup_entry(
             return
         known_macs.update(new_macs)
         async_add_entities(
-            GLiNetClientTracker(coordinator, entry, mac) for mac in sorted(new_macs)
+            GLiNetClientTracker(coordinator, entry, mac, known_macs)
+            for mac in sorted(new_macs)
         )
 
     async_add_new_entities()
@@ -68,9 +69,11 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
         coordinator: GLiNetCoordinator,
         entry: GLiNetConfigEntry,
         mac: str,
+        known_macs: set[str],
     ) -> None:
         super().__init__(coordinator)
         self._mac = mac
+        self._known_macs = known_macs
         router_id = entry.unique_id or entry.entry_id
         self._client_unique_id = f"{router_id}_client_{mac}"
         self._attr_unique_id = self._client_unique_id
@@ -88,6 +91,13 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
             if name
             else DeviceInfo(connections=connections)
         )
+
+    @override
+    async def async_will_remove_from_hass(self) -> None:
+        """Allow a deleted client to be tracked again when it reconnects."""
+        if er.async_get(self.hass).async_get(self.entity_id) is None:
+            self._known_macs.discard(self._mac)
+        await super().async_will_remove_from_hass()
 
     @property
     def _client(self) -> RouterClient | None:

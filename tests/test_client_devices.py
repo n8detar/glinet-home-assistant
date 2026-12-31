@@ -93,3 +93,33 @@ async def test_client_trackers_match_the_previous_release(
     assert not await async_remove_config_entry_device(hass, entry, router)
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert not await async_remove_config_entry_device(hass, entry, found[OLD])
+
+
+async def test_deleted_client_returns_when_it_reconnects(hass, monkeypatch) -> None:
+    get_snapshot = AsyncMock(
+        return_value=RouterSnapshot(clients={NEW: _client(NEW, "new", True)})
+    )
+    monkeypatch.setattr(GLiNetApiClient, "async_get_snapshot", get_snapshot)
+    entry = mock_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    devices, entities = dr.async_get(hass), er.async_get(hass)
+    coordinator = entry.runtime_data.coordinator
+    unique_id = f"{ROUTER_ID}_client_{NEW}"
+
+    get_snapshot.return_value = RouterSnapshot(
+        clients={NEW: _client(NEW, "new", False)}
+    )
+    await coordinator.async_refresh()
+    device_id = entities.async_get("device_tracker.new").device_id
+    devices.async_remove_device(device_id)
+    await hass.async_block_till_done()
+    assert not entities.async_get_entity_id(
+        "device_tracker", "glinet_router", unique_id
+    )
+
+    get_snapshot.return_value = RouterSnapshot(clients={NEW: _client(NEW, "new", True)})
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert entities.async_get_entity_id("device_tracker", "glinet_router", unique_id)
