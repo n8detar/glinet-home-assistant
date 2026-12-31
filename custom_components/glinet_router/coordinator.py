@@ -24,6 +24,7 @@ from .const import (
     DOMAIN,
     EVENT_SMS_RECEIVED,
 )
+from .errors import action_error, router_action
 from .models import ClientPresenceStore, RouterSnapshot, SmsInboxTracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -94,52 +95,66 @@ class GLiNetCoordinator(DataUpdateCoordinator[RouterSnapshot]):
                 snapshot.capabilities.add("sms_inbox")
             return snapshot
         except GLiNetAuthenticationError as err:
-            raise ConfigEntryAuthFailed("GL.iNet authentication failed") from err
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="auth_failed"
+            ) from err
         except (GLiNetError, ClientError, TimeoutError) as err:
-            raise UpdateFailed("Unable to update GL.iNet router") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="update_failed"
+            ) from err
 
     async def async_set_internet_priority(self, option: str) -> None:
-        await self.client.async_set_internet_priority(option)
+        with router_action(self.hass, self.entry):
+            await self.client.async_set_internet_priority(option)
         await self.async_request_refresh()
 
     async def async_set_tailscale(self, key: str, enabled: bool) -> None:
-        await self.client.async_set_tailscale(key, enabled)
+        with router_action(self.hass, self.entry):
+            await self.client.async_set_tailscale(key, enabled)
         await self.async_request_refresh()
 
     async def async_set_adguard(self, key: str, enabled: bool) -> None:
-        await self.client.async_set_adguard(key, enabled)
+        with router_action(self.hass, self.entry):
+            await self.client.async_set_adguard(key, enabled)
         await self.async_request_refresh()
 
     async def async_set_led(self, enabled: bool) -> None:
-        await self.client.async_set_led(enabled)
+        with router_action(self.hass, self.entry):
+            await self.client.async_set_led(enabled)
         await self.async_request_refresh()
 
     async def async_set_wifi_enabled(self, band: str, enabled: bool) -> None:
-        await self.client.async_set_wifi_enabled(band, enabled)
+        with router_action(self.hass, self.entry):
+            await self.client.async_set_wifi_enabled(band, enabled)
         await self.async_request_refresh()
 
     async def async_set_wifi_tx_power(self, band: str, option: str) -> None:
-        await self.client.async_set_wifi_tx_power(band, option)
+        with router_action(self.hass, self.entry):
+            await self.client.async_set_wifi_tx_power(band, option)
         await self.async_request_refresh()
 
     async def async_reboot_router(self) -> None:
         """Request a router reboot without immediately polling the rebooting device."""
-        await self.client.async_reboot_router()
+        with router_action(self.hass, self.entry):
+            await self.client.async_reboot_router()
 
     async def async_reconnect_cellular(self) -> None:
         """Reconnect the discovered cellular modem and refresh state."""
         bus = self.data.values.get("modem_bus")
         if not isinstance(bus, str):
-            raise GLiNetError("No cellular modem bus is available")
-        await self.client.async_reconnect_cellular(bus=bus)
+            raise action_error("no_cellular_modem")
+        with router_action(self.hass, self.entry):
+            await self.client.async_reconnect_cellular(bus=bus)
         await self.async_request_refresh()
 
     async def async_mark_all_sms_read(self) -> None:
         """Mark every unread inbound SMS read, then refresh state."""
-        await self.client.async_mark_all_sms_read()
+        with router_action(self.hass, self.entry):
+            await self.client.async_mark_all_sms_read()
         await self.async_request_refresh()
 
     async def async_delete_all_read_sms(self) -> None:
         """Delete every SMS currently marked read, then refresh state."""
-        await self.client.async_delete_all_read_sms()
+        with router_action(self.hass, self.entry):
+            await self.client.async_delete_all_read_sms()
         await self.async_request_refresh()

@@ -15,7 +15,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import GLiNetCoordinator
-from .entity import GLiNetEntity
+from .entity import GLiNetEntity, async_add_when_supported
+
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,68 +28,39 @@ class GLiNetBinarySensorDescription(BinarySensorEntityDescription):
 
 
 BINARY_SENSORS: tuple[GLiNetBinarySensorDescription, ...] = (
-    GLiNetBinarySensorDescription(
-        key="internet_connected",
-        data_key="internet_connected",
-        name="Internet",
-        icon="mdi:web",
-        device_class=BinarySensorDeviceClass.CONNECTIVITY,
-    ),
-    GLiNetBinarySensorDescription(
-        key="cellular_connected",
-        data_key="cellular_connected",
-        name="Cellular",
-        icon="mdi:signal-5g",
-        device_class=BinarySensorDeviceClass.CONNECTIVITY,
-    ),
     *tuple(
         GLiNetBinarySensorDescription(
             key=key,
             data_key=key,
-            name=name,
-            icon=icon,
             device_class=BinarySensorDeviceClass.CONNECTIVITY,
         )
-        for key, name, icon in (
-            ("repeater_healthy", "Repeater health", "mdi:wifi-sync"),
-            ("ethernet_1_healthy", "Ethernet 1 health", "mdi:ethernet"),
-            ("cellular_healthy", "Cellular health", "mdi:signal-5g"),
-            ("tethering_healthy", "Tethering health", "mdi:usb"),
-            ("ethernet_2_healthy", "Ethernet 2 health", "mdi:ethernet"),
+        for key in (
+            "internet_connected",
+            "cellular_connected",
+            "repeater_healthy",
+            "ethernet_1_healthy",
+            "cellular_healthy",
+            "tethering_healthy",
+            "ethernet_2_healthy",
+            "tailscale_connected",
         )
     ),
     GLiNetBinarySensorDescription(
-        key="tailscale_connected",
-        data_key="tailscale_connected",
-        name="Tailscale connected",
-        icon="mdi:vpn",
-        device_class=BinarySensorDeviceClass.CONNECTIVITY,
-    ),
-    GLiNetBinarySensorDescription(
-        key="vpn_client_enabled",
-        data_key="vpn_client_enabled",
-        name="VPN client enabled",
-        icon="mdi:vpn",
+        key="vpn_client_enabled", data_key="vpn_client_enabled"
     ),
     GLiNetBinarySensorDescription(
         key="adguard_running",
         data_key="adguard_running",
-        name="AdGuard Home running",
-        icon="mdi:shield-check",
         device_class=BinarySensorDeviceClass.RUNNING,
     ),
     GLiNetBinarySensorDescription(
         key="time_synchronized",
         data_key="time_synchronized",
-        name="Time synchronized",
-        icon="mdi:clock-check",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     GLiNetBinarySensorDescription(
         key="fan_running",
         data_key="fan_running",
-        name="Fan running",
-        icon="mdi:fan",
         device_class=BinarySensorDeviceClass.RUNNING,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
@@ -95,18 +68,16 @@ BINARY_SENSORS: tuple[GLiNetBinarySensorDescription, ...] = (
         GLiNetBinarySensorDescription(
             key=key,
             data_key=key,
-            name=name,
-            icon=icon,
             entity_category=EntityCategory.DIAGNOSTIC,
         )
-        for key, name, icon in (
-            ("wifi_2g_enabled", "2.4 GHz Wi-Fi enabled", "mdi:wifi"),
-            ("wifi_5g_enabled", "5 GHz Wi-Fi enabled", "mdi:wifi"),
-            ("ddns_enabled", "DDNS enabled", "mdi:dns"),
-            ("zerotier_enabled", "ZeroTier enabled", "mdi:vpn"),
-            ("service_wgserver_running", "WireGuard server running", "mdi:vpn"),
-            ("service_ovpnserver_running", "OpenVPN server running", "mdi:vpn"),
-            ("service_tor_running", "Tor running", "mdi:incognito"),
+        for key in (
+            "wifi_2g_enabled",
+            "wifi_5g_enabled",
+            "ddns_enabled",
+            "zerotier_enabled",
+            "service_wgserver_running",
+            "service_ovpnserver_running",
+            "service_tor_running",
         )
     ),
 )
@@ -119,10 +90,13 @@ async def async_setup_entry(
 ) -> None:
     """Set up GL.iNet binary sensors."""
     coordinator: GLiNetCoordinator = entry.runtime_data.coordinator
-    async_add_entities(
-        GLiNetBinarySensor(coordinator, entry, description)
-        for description in BINARY_SENSORS
-        if description.data_key in coordinator.data.binary
+    async_add_when_supported(
+        entry,
+        coordinator,
+        async_add_entities,
+        BINARY_SENSORS,
+        lambda description: description.data_key in coordinator.data.binary,
+        lambda description: GLiNetBinarySensor(coordinator, entry, description),
     )
 
 

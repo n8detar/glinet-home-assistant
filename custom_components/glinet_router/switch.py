@@ -12,7 +12,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import GLiNetCoordinator
-from .entity import GLiNetEntity
+from .entity import GLiNetEntity, async_add_when_supported
+
+PARALLEL_UPDATES = 1
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -29,8 +31,6 @@ SWITCHES: tuple[GLiNetSwitchDescription, ...] = (
         key="status_leds",
         data_key="led_enabled",
         control="led",
-        name="Status LEDs",
-        icon="mdi:led-on",
         entity_category=EntityCategory.CONFIG,
     ),
     GLiNetSwitchDescription(
@@ -38,8 +38,6 @@ SWITCHES: tuple[GLiNetSwitchDescription, ...] = (
         data_key="wifi_2g_enabled",
         setting="2g",
         control="wifi_2g_control",
-        name="2.4 GHz Wi-Fi",
-        icon="mdi:wifi",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -48,8 +46,6 @@ SWITCHES: tuple[GLiNetSwitchDescription, ...] = (
         data_key="wifi_5g_enabled",
         setting="5g",
         control="wifi_5g_control",
-        name="5 GHz Wi-Fi",
-        icon="mdi:wifi",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -58,8 +54,6 @@ SWITCHES: tuple[GLiNetSwitchDescription, ...] = (
         data_key="adguard_enabled",
         setting="enabled",
         control="adguard",
-        name="AdGuard Home",
-        icon="mdi:shield-check",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -68,8 +62,6 @@ SWITCHES: tuple[GLiNetSwitchDescription, ...] = (
         data_key="adguard_dns_enabled",
         setting="dns_enabled",
         control="adguard",
-        name="AdGuard Home DNS protection",
-        icon="mdi:dns",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -78,8 +70,6 @@ SWITCHES: tuple[GLiNetSwitchDescription, ...] = (
         data_key="tailscale_enabled",
         setting="enabled",
         control="tailscale",
-        name="Tailscale",
-        icon="mdi:vpn",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -88,8 +78,6 @@ SWITCHES: tuple[GLiNetSwitchDescription, ...] = (
         data_key="tailscale_lan_access",
         setting="lan_enabled",
         control="tailscale",
-        name="Tailscale remote LAN access",
-        icon="mdi:lan-connect",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -98,8 +86,6 @@ SWITCHES: tuple[GLiNetSwitchDescription, ...] = (
         data_key="tailscale_wan_access",
         setting="wan_enabled",
         control="tailscale",
-        name="Tailscale remote WAN access",
-        icon="mdi:wan",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
@@ -113,10 +99,13 @@ async def async_setup_entry(
 ) -> None:
     """Set up GL.iNet switch controls."""
     coordinator: GLiNetCoordinator = entry.runtime_data.coordinator
-    async_add_entities(
-        GLiNetControlSwitch(coordinator, entry, description)
-        for description in SWITCHES
-        if description.control in coordinator.data.capabilities
+    async_add_when_supported(
+        entry,
+        coordinator,
+        async_add_entities,
+        SWITCHES,
+        lambda description: description.control in coordinator.data.capabilities,
+        lambda description: GLiNetControlSwitch(coordinator, entry, description),
     )
 
 

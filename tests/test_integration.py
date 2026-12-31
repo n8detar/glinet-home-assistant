@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 import voluptuous as vol
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, CONF_VERIFY_SSL
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -140,8 +140,9 @@ async def test_setup_creates_entities_and_service(
         )
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+    # Actions belong to the integration, not to a config entry.
     for service in ("send_sms", "mark_sms_read", "delete_sms"):
-        assert not hass.services.has_service(DOMAIN, service)
+        assert hass.services.has_service(DOMAIN, service)
 
 
 async def test_led_switch_routes_turn_off_and_refreshes(hass, monkeypatch) -> None:
@@ -346,8 +347,10 @@ async def test_sms_services_remain_until_last_config_entry_unloads(
     delete_sms.assert_not_awaited()
 
     assert await hass.config_entries.async_unload(entries[1].entry_id)
-    for service in ("send_sms", "mark_sms_read", "delete_sms"):
-        assert not hass.services.has_service(DOMAIN, service)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "delete_sms", {"message_id": "sms-inbound-1"}, blocking=True
+        )
 
 
 async def test_config_entry_reload_rebaselines_sms_events(hass, monkeypatch) -> None:
@@ -394,7 +397,7 @@ async def test_config_entry_reload_rebaselines_sms_events(hass, monkeypatch) -> 
     assert [event.data["message_id"] for event in events] == ["new"]
 
 
-async def test_failed_platform_setup_does_not_register_sms_services(
+async def test_failed_platform_setup_keeps_actions_registered(
     hass, monkeypatch
 ) -> None:
     monkeypatch.setattr(
@@ -427,7 +430,7 @@ async def test_failed_platform_setup_does_not_register_sms_services(
 
     assert entry.entry_id not in hass.data.get(DOMAIN, set())
     for service in ("send_sms", "mark_sms_read", "delete_sms"):
-        assert not hass.services.has_service(DOMAIN, service)
+        assert hass.services.has_service(DOMAIN, service)
 
 
 async def test_sms_buttons_survive_initial_inbox_poll_failure(

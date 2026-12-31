@@ -71,7 +71,8 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
         super().__init__(coordinator)
         self._mac = mac
         router_id = entry.unique_id or entry.entry_id
-        self._attr_unique_id = f"{router_id}_client_{mac}"
+        self._client_unique_id = f"{router_id}_client_{mac}"
+        self._attr_unique_id = self._client_unique_id
 
     @property
     def _client(self) -> RouterClient | None:
@@ -109,7 +110,7 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
     @override
     def unique_id(self) -> str:
         """Return a router-scoped client identity instead of the bare MAC."""
-        return self._attr_unique_id
+        return self._client_unique_id
 
     @property
     @override

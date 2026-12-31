@@ -467,9 +467,9 @@ def build_snapshot(responses: dict[str, Any]) -> RouterSnapshot:
         for item in status_interfaces
         if isinstance(item, dict) and item.get("interface")
     }
-    for interface, healthy in health.items():
-        if key := _INTERFACE_HEALTH_KEYS.get(interface):
-            binary[key] = healthy
+    for port, healthy in health.items():
+        if health_key := _INTERFACE_HEALTH_KEYS.get(port):
+            binary[health_key] = healthy
     metrics = {
         str(item.get("interface")): item.get("metric", 999)
         for item in _list(kmwan_config.get("interfaces"))

@@ -1,7 +1,10 @@
 {
   "config": {
     "abort": {
-      "already_configured": "This router is already configured."
+      "already_configured": "This router is already configured.",
+      "reauth_successful": "Reauthentication succeeded.",
+      "reconfigure_successful": "Reconfiguration succeeded.",
+      "unique_id_mismatch": "That address belongs to a different router."
     },
     "error": {
       "cannot_connect": "Unable to connect to the router.",
@@ -18,7 +21,44 @@
           "verify_ssl": "Verify TLS certificate"
         },
         "description": "Connect directly to the GL.iNet firmware 4.x JSON-RPC API. Credentials stay in Home Assistant config-entry storage.",
-        "title": "Add GL.iNet router"
+        "title": "Add GL.iNet router",
+        "data_description": {
+          "host": "Hostname, IP address or URL of the router.",
+          "username": "Router admin username, normally root.",
+          "password": "The password of the router's admin web interface.",
+          "use_ssl": "Connect with HTTPS instead of HTTP when the host has no scheme.",
+          "verify_ssl": "Reject self-signed or invalid certificates."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure GL.iNet router",
+        "description": "Change how Home Assistant reaches this router.",
+        "data": {
+          "host": "Host or IP address",
+          "password": "Admin password",
+          "use_ssl": "Use HTTPS",
+          "username": "Username",
+          "verify_ssl": "Verify TLS certificate"
+        },
+        "data_description": {
+          "host": "Hostname, IP address or URL of the router.",
+          "username": "Router admin username, normally root.",
+          "password": "The password of the router's admin web interface.",
+          "use_ssl": "Connect with HTTPS instead of HTTP when the host has no scheme.",
+          "verify_ssl": "Reject self-signed or invalid certificates."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate GL.iNet router",
+        "description": "The router rejected the stored credentials.",
+        "data": {
+          "username": "Username",
+          "password": "Admin password"
+        },
+        "data_description": {
+          "username": "Router admin username, normally root.",
+          "password": "The password of the router's admin web interface."
+        }
       }
     }
   },
@@ -48,6 +88,10 @@
         "message_id": {
           "description": "The message ID from a received-SMS event. Maximum 128 characters.",
           "name": "Message ID"
+        },
+        "config_entry_id": {
+          "name": "Router",
+          "description": "Required only when more than one GL.iNet router is loaded."
         }
       },
       "name": "Delete SMS"
@@ -58,6 +102,10 @@
         "message_id": {
           "description": "The message ID from a received-SMS event. Maximum 128 characters.",
           "name": "Message ID"
+        },
+        "config_entry_id": {
+          "name": "Router",
+          "description": "Required only when more than one GL.iNet router is loaded."
         }
       },
       "name": "Mark SMS read"
@@ -72,10 +120,265 @@
         "phone_number": {
           "description": "Destination number",
           "name": "Phone number"
+        },
+        "config_entry_id": {
+          "name": "Router",
+          "description": "Required only when more than one GL.iNet router is loaded."
         }
       },
       "name": "Send SMS"
     }
   },
-  "title": "GL.iNet Router"
+  "title": "GL.iNet Router",
+  "entity": {
+    "sensor": {
+      "uptime": {
+        "name": "Uptime"
+      },
+      "cpu_temperature": {
+        "name": "CPU temperature"
+      },
+      "load_1m": {
+        "name": "Load 1 minute"
+      },
+      "load_5m": {
+        "name": "Load 5 minutes"
+      },
+      "load_15m": {
+        "name": "Load 15 minutes"
+      },
+      "memory_usage": {
+        "name": "Memory usage"
+      },
+      "flash_usage": {
+        "name": "Flash usage"
+      },
+      "memory_free": {
+        "name": "Memory free"
+      },
+      "memory_total": {
+        "name": "Memory total"
+      },
+      "flash_free": {
+        "name": "Flash free"
+      },
+      "flash_total": {
+        "name": "Flash total"
+      },
+      "fan_rpm": {
+        "name": "Fan speed"
+      },
+      "active_wan": {
+        "name": "Active internet connection"
+      },
+      "multiwan_mode": {
+        "name": "Multi-WAN mode"
+      },
+      "multiwan_sensitivity": {
+        "name": "Multi-WAN sensitivity"
+      },
+      "active_sim": {
+        "name": "Active SIM slot"
+      },
+      "cellular_carrier": {
+        "name": "Cellular carrier"
+      },
+      "cellular_network_type": {
+        "name": "Cellular network type"
+      },
+      "cellular_bands": {
+        "name": "Cellular bands"
+      },
+      "cellular_downlink_bandwidth": {
+        "name": "Cellular downlink bandwidth"
+      },
+      "cellular_rsrp": {
+        "name": "Cellular RSRP"
+      },
+      "cellular_rsrq": {
+        "name": "Cellular RSRQ"
+      },
+      "cellular_sinr": {
+        "name": "Cellular SINR"
+      },
+      "cellular_rssi": {
+        "name": "Cellular RSSI"
+      },
+      "cellular_traffic_total": {
+        "name": "Cellular traffic total"
+      },
+      "unread_sms": {
+        "name": "Unread SMS"
+      },
+      "online_clients": {
+        "name": "Online clients"
+      },
+      "wireless_clients": {
+        "name": "Wireless clients"
+      },
+      "wired_clients": {
+        "name": "Wired clients"
+      },
+      "wifi_radios_enabled": {
+        "name": "Wi-Fi radios enabled"
+      },
+      "vpn_tunnels": {
+        "name": "VPN tunnels"
+      },
+      "firewall_rules": {
+        "name": "Firewall rules"
+      },
+      "port_forwards": {
+        "name": "Port forwards"
+      },
+      "router_mode": {
+        "name": "Router mode code"
+      },
+      "tailscale_status_code": {
+        "name": "Tailscale status code"
+      },
+      "ddns_status_code": {
+        "name": "DDNS status code"
+      },
+      "zerotier_status_code": {
+        "name": "ZeroTier status code"
+      }
+    },
+    "binary_sensor": {
+      "internet_connected": {
+        "name": "Internet"
+      },
+      "cellular_connected": {
+        "name": "Cellular"
+      },
+      "repeater_healthy": {
+        "name": "Repeater health"
+      },
+      "ethernet_1_healthy": {
+        "name": "Ethernet 1 health"
+      },
+      "cellular_healthy": {
+        "name": "Cellular health"
+      },
+      "tethering_healthy": {
+        "name": "Tethering health"
+      },
+      "ethernet_2_healthy": {
+        "name": "Ethernet 2 health"
+      },
+      "tailscale_connected": {
+        "name": "Tailscale connected"
+      },
+      "vpn_client_enabled": {
+        "name": "VPN client enabled"
+      },
+      "adguard_running": {
+        "name": "AdGuard Home running"
+      },
+      "time_synchronized": {
+        "name": "Time synchronized"
+      },
+      "fan_running": {
+        "name": "Fan running"
+      },
+      "wifi_2g_enabled": {
+        "name": "2.4 GHz Wi-Fi enabled"
+      },
+      "wifi_5g_enabled": {
+        "name": "5 GHz Wi-Fi enabled"
+      },
+      "ddns_enabled": {
+        "name": "DDNS enabled"
+      },
+      "zerotier_enabled": {
+        "name": "ZeroTier enabled"
+      },
+      "service_wgserver_running": {
+        "name": "WireGuard server running"
+      },
+      "service_ovpnserver_running": {
+        "name": "OpenVPN server running"
+      },
+      "service_tor_running": {
+        "name": "Tor running"
+      }
+    },
+    "button": {
+      "reboot_router": {
+        "name": "Reboot router"
+      },
+      "reconnect_cellular": {
+        "name": "Reconnect cellular"
+      },
+      "mark_all_sms_read": {
+        "name": "Mark all SMS read"
+      },
+      "delete_all_read_sms": {
+        "name": "Delete all read SMS"
+      }
+    },
+    "select": {
+      "internet_priority": {
+        "name": "Internet priority"
+      },
+      "wifi_2g_tx_power": {
+        "name": "2.4 GHz Wi-Fi TX power"
+      },
+      "wifi_5g_tx_power": {
+        "name": "5 GHz Wi-Fi TX power"
+      }
+    },
+    "switch": {
+      "status_leds": {
+        "name": "Status LEDs"
+      },
+      "wifi_2g_enabled_control": {
+        "name": "2.4 GHz Wi-Fi"
+      },
+      "wifi_5g_enabled_control": {
+        "name": "5 GHz Wi-Fi"
+      },
+      "adguard_enabled_control": {
+        "name": "AdGuard Home"
+      },
+      "adguard_dns_control": {
+        "name": "AdGuard Home DNS protection"
+      },
+      "tailscale_enabled_control": {
+        "name": "Tailscale"
+      },
+      "tailscale_lan_access_control": {
+        "name": "Tailscale remote LAN access"
+      },
+      "tailscale_wan_access_control": {
+        "name": "Tailscale remote WAN access"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "The router rejected the stored credentials."
+    },
+    "update_failed": {
+      "message": "Unable to update the GL.iNet router."
+    },
+    "communication_error": {
+      "message": "Communication with the GL.iNet router failed."
+    },
+    "invalid_value": {
+      "message": "The requested value is not supported by this router."
+    },
+    "select_one_router": {
+      "message": "Select exactly one loaded GL.iNet router with config_entry_id."
+    },
+    "no_sms_inbox": {
+      "message": "The selected router has no SMS inbox support."
+    },
+    "no_sms_modem": {
+      "message": "The selected router has no SMS-capable modem."
+    },
+    "no_cellular_modem": {
+      "message": "The selected router has no cellular modem available."
+    }
+  }
 }

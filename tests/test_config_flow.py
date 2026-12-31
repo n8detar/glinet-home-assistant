@@ -28,6 +28,10 @@ async def test_user_flow_creates_entry(hass, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(
         "custom_components.glinet_router.config_flow.async_validate_input", validate
     )
+    monkeypatch.setattr(
+        "custom_components.glinet_router.async_setup_entry",
+        AsyncMock(return_value=True),
+    )
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Mapping
 from typing import Any, override
 
 import voluptuous as vol
 from aiohttp import ClientError
 from homeassistant.config_entries import (
+    ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant, callback
@@ -34,6 +37,8 @@ from .const import (
 )
 from .util import build_endpoint, router_unique_id
 
+_LOGGER = logging.getLogger(__name__)
+
 STEP_USER_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST, default=DEFAULT_HOST): str,
@@ -46,7 +51,7 @@ STEP_USER_SCHEMA = vol.Schema(
 
 
 async def async_validate_input(
-    hass: HomeAssistant, data: dict[str, Any]
+    hass: HomeAssistant, data: dict[str, Any], identity_host: str | None = None
 ) -> dict[str, str]:
     """Validate credentials without logging or retaining a session ID."""
     endpoint = build_endpoint(data[CONF_HOST], use_ssl=data[CONF_USE_SSL])
@@ -63,7 +68,7 @@ async def async_validate_input(
         title = f"GL.iNet {title.upper()}"
     return {
         "title": title,
-        "unique_id": router_unique_id(info, data[CONF_HOST]),
+        "unique_id": router_unique_id(info, identity_host or data[CONF_HOST]),
     }
 
 
@@ -74,8 +79,22 @@ class GLiNetConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: Any) -> GLiNetOptionsFlow:
+    def async_get_options_flow(config_entry: ConfigEntry) -> GLiNetOptionsFlow:
         return GLiNetOptionsFlow()
+
+    async def _async_try(
+        self, data: dict[str, Any], identity_host: str | None = None
+    ) -> tuple[dict[str, str], dict[str, str]]:
+        """Validate connection data, returning router info or form errors."""
+        try:
+            return await async_validate_input(self.hass, data, identity_host), {}
+        except GLiNetAuthenticationError:
+            return {}, {"base": "invalid_auth"}
+        except (GLiNetError, ClientError, TimeoutError, ValueError):
+            return {}, {"base": "cannot_connect"}
+        except Exception:
+            _LOGGER.exception("Unexpected error while validating the router")
+            return {}, {"base": "unknown"}
 
     @override
     async def async_step_user(
@@ -83,28 +102,88 @@ class GLiNetConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            try:
-                info = await async_validate_input(self.hass, user_input)
-            except GLiNetAuthenticationError:
-                errors["base"] = "invalid_auth"
-            except (GLiNetError, ClientError, TimeoutError, ValueError):
-                errors["base"] = "cannot_connect"
-            else:
+            info, errors = await self._async_try(user_input)
+            if not errors:
                 await self.async_set_unique_id(info["unique_id"])
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title=info["title"], data=user_input)
 
         return self.async_show_form(
             step_id="user",
-            data_schema=STEP_USER_SCHEMA,
+            data_schema=STEP_USER_SCHEMA,  # type: ignore[arg-type]
             errors=errors,
         )
 
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Handle rejected credentials."""
+        return await self.async_step_reauth_confirm()
 
-class GLiNetOptionsFlow(OptionsFlow):
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for new credentials."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            result, errors = await self._async_update_entry(entry, user_input)
+            if result:
+                return result
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_USERNAME, default=entry.data[CONF_USERNAME]): str,
+                vol.Required(CONF_PASSWORD): str,
+            }
+        )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=schema,  # type: ignore[arg-type]
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the connection settings of an existing router."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            result, errors = await self._async_update_entry(entry, user_input)
+            if result:
+                return result
+        suggested = {
+            key: value
+            for key, value in (user_input or entry.data).items()
+            if key != CONF_PASSWORD
+        }
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_USER_SCHEMA,  # type: ignore[arg-type]
+                suggested,
+            ),
+            errors=errors,
+        )
+
+    async def _async_update_entry(
+        self, entry: ConfigEntry, user_input: dict[str, Any]
+    ) -> tuple[ConfigFlowResult | None, dict[str, str]]:
+        """Apply new connection data only if it reaches the same router."""
+        data = {CONF_USE_SSL: False, CONF_VERIFY_SSL: False, **entry.data, **user_input}
+        # Routers without a serial or MAC are identified by their original host.
+        info, errors = await self._async_try(data, entry.data[CONF_HOST])
+        if errors:
+            return None, errors
+        if entry.unique_id is not None:
+            await self.async_set_unique_id(info["unique_id"])
+            self._abort_if_unique_id_mismatch()
+        return self.async_update_reload_and_abort(entry, data=data), {}
+
+
+class GLiNetOptionsFlow(OptionsFlowWithReload):
     """Handle polling options."""
 
-    @override
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -143,4 +222,4 @@ class GLiNetOptionsFlow(OptionsFlow):
                 ),
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema)  # type: ignore[arg-type]

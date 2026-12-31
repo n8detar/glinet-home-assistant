@@ -15,9 +15,9 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
 
 from .api import GLiNetApiClient
 from .const import (
@@ -32,6 +32,7 @@ from .const import (
     SERVICE_SEND_SMS,
 )
 from .coordinator import GLiNetCoordinator
+from .errors import router_action, validation_error
 from .util import build_endpoint
 
 PLATFORMS: tuple[Platform, ...] = (
@@ -43,6 +44,7 @@ PLATFORMS: tuple[Platform, ...] = (
     Platform.BUTTON,
 )
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 
 SEND_SMS_SCHEMA = vol.Schema(
@@ -89,6 +91,18 @@ class GLiNetRuntimeData:
 GLiNetConfigEntry = ConfigEntry[GLiNetRuntimeData]
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the integration actions."""
+    for service, (action, schema) in SMS_SERVICES.items():
+        hass.services.async_register(
+            DOMAIN,
+            service,
+            partial(_async_handle_sms_action, hass, action),
+            schema=schema,  # type: ignore[arg-type]
+        )
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: GLiNetConfigEntry) -> bool:
     """Set up a GL.iNet router from a config entry."""
     endpoint = build_endpoint(
@@ -106,55 +120,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: GLiNetConfigEntry) -> bo
     coordinator = GLiNetCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = GLiNetRuntimeData(client=client, coordinator=coordinator)
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    loaded_entries: set[str] = hass.data.setdefault(DOMAIN, set())
-    loaded_entries.add(entry.entry_id)
-    for service, (action, schema) in SMS_SERVICES.items():
-        if not hass.services.has_service(DOMAIN, service):
-            hass.services.async_register(
-                DOMAIN,
-                service,
-                partial(_async_handle_sms_action, hass, action),
-                schema=schema,
-            )
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: GLiNetConfigEntry) -> bool:
     """Unload a GL.iNet router."""
-    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        return False
-    loaded_entries: set[str] = hass.data.get(DOMAIN, set())
-    loaded_entries.discard(entry.entry_id)
-    if not loaded_entries:
-        for service in SMS_SERVICES:
-            if hass.services.has_service(DOMAIN, service):
-                hass.services.async_remove(DOMAIN, service)
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def _async_reload_entry(hass: HomeAssistant, entry: GLiNetConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
-
-
-def _get_service_entry(
-    hass: HomeAssistant, call: ServiceCall
-) -> ConfigEntry[GLiNetRuntimeData]:
+def _get_service_entry(hass: HomeAssistant, call: ServiceCall) -> GLiNetConfigEntry:
     """Resolve exactly one loaded router for an integration action."""
     requested_entry = call.data.get(ATTR_CONFIG_ENTRY_ID)
-    candidates = [
+    candidates: list[GLiNetConfigEntry] = [
         entry
-        for entry in hass.config_entries.async_entries(DOMAIN)
-        if entry.entry_id in hass.data.get(DOMAIN, set())
-        and (requested_entry is None or entry.entry_id == requested_entry)
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN)
+        if requested_entry is None or entry.entry_id == requested_entry
     ]
     if len(candidates) != 1:
-        raise ServiceValidationError(
-            "Select exactly one loaded GL.iNet router with config_entry_id"
-        )
+        raise validation_error("select_one_router")
     return candidates[0]
 
 
@@ -165,25 +150,22 @@ async def _async_handle_sms_action(
     entry = _get_service_entry(hass, call)
     coordinator = entry.runtime_data.coordinator
     client = entry.runtime_data.client
-    if action == "mark_read":
+    if action in ("mark_read", "delete"):
         if "sms_inbox" not in coordinator.data.capabilities:
-            raise ServiceValidationError("The selected router has no SMS inbox support")
-        await client.async_mark_sms_read(message_id=call.data[ATTR_MESSAGE_ID])
+            raise validation_error("no_sms_inbox")
+        with router_action(hass, entry):
+            if action == "mark_read":
+                await client.async_mark_sms_read(message_id=call.data[ATTR_MESSAGE_ID])
+            else:
+                await client.async_delete_sms(message_id=call.data[ATTR_MESSAGE_ID])
         await coordinator.async_request_refresh()
         return
-    if action == "delete":
-        if "sms_inbox" not in coordinator.data.capabilities:
-            raise ServiceValidationError("The selected router has no SMS inbox support")
-        await client.async_delete_sms(message_id=call.data[ATTR_MESSAGE_ID])
-        await coordinator.async_request_refresh()
-        return
-    if action != "send":
-        raise ServiceValidationError("Unsupported GL.iNet SMS action")
     bus = coordinator.data.values.get("modem_bus")
     if not isinstance(bus, str):
-        raise ServiceValidationError("The selected router has no SMS-capable modem")
-    await client.async_send_sms(
-        bus=bus,
-        phone_number=call.data[ATTR_PHONE_NUMBER],
-        message=call.data[ATTR_MESSAGE],
-    )
+        raise validation_error("no_sms_modem")
+    with router_action(hass, entry):
+        await client.async_send_sms(
+            bus=bus,
+            phone_number=call.data[ATTR_PHONE_NUMBER],
+            message=call.data[ATTR_MESSAGE],
+        )
