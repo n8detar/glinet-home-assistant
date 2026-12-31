@@ -92,7 +92,12 @@ class GLiNetApiClient:
             timeout=ClientTimeout(total=self._timeout),
         ) as response:
             response.raise_for_status()
-            result = await response.json(content_type=None)
+            try:
+                result = await response.json(content_type=None)
+            except ValueError as err:
+                raise GLiNetError("Malformed response") from err
+        if not isinstance(result, dict):
+            raise GLiNetError("Malformed response")
         if error := result.get("error"):
             raise GLiNetRpcError(
                 error.get("code"), error.get("message", "Unknown error")
