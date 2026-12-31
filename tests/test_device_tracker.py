@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, CONF_VERIFY_SSL
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -61,7 +62,7 @@ def _entry(*, options: dict | None = None) -> MockConfigEntry:
     )
 
 
-async def test_setup_creates_unifi_style_client_trackers_without_devices(
+async def test_setup_creates_unifi_style_client_trackers_with_devices(
     hass, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     phone = _client("72:C7:1C:88:A6:2B", "Phone")
@@ -123,7 +124,10 @@ async def test_setup_creates_unifi_style_client_trackers_without_devices(
 
     phone_registry_entry = registry.async_get(phone_entity_id)
     assert phone_registry_entry is not None
-    assert phone_registry_entry.device_id is None
+    device = dr.async_get(hass).async_get(phone_registry_entry.device_id)
+    assert device is not None
+    assert device.name == "Phone"
+    assert device.connections == {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(phone.mac))}
     assert get_snapshot.await_args.kwargs == {"include_clients": True}
 
 

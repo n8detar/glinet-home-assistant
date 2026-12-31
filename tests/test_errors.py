@@ -220,3 +220,13 @@ def _button(entry, key):
 
     description = next(item for item in BUTTONS if item.key == key)
     return GLiNetButton(entry.runtime_data.coordinator, entry, description)
+
+
+async def test_send_sms_action_reaches_the_modem(hass, client) -> None:
+    await _async_setup(hass)
+    await hass.services.async_call(
+        DOMAIN, "send_sms", {"phone_number": "000", "message": "x"}, blocking=True
+    )
+    client["async_send_sms"].assert_awaited_once_with(
+        bus="test-bus", phone_number="000", message="x"
+    )

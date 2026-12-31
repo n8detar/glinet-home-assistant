@@ -7,7 +7,9 @@ from typing import Any, override
 
 from homeassistant.components.device_tracker import ScannerEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -72,6 +74,20 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
         router_id = entry.unique_id or entry.entry_id
         self._client_unique_id = f"{router_id}_client_{mac}"
         self._attr_unique_id = self._client_unique_id
+        # The same device Home Assistant would otherwise make up for a tracker
+        # without one, which it stops doing in 2027.11.
+        connections = {(dr.CONNECTION_NETWORK_MAC, mac)}
+        client = coordinator.data.clients.get(mac)
+        name = client.name if client else None
+        if not name and not dr.async_get(coordinator.hass).async_get_devices(
+            connections=connections, config_entry_id=entry.entry_id
+        ):
+            name = mac
+        self._attr_device_info = (
+            DeviceInfo(connections=connections, name=name)
+            if name
+            else DeviceInfo(connections=connections)
+        )
 
     @property
     def _client(self) -> RouterClient | None:

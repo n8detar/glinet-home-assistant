@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import partial
 
 import voluptuous as vol
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -14,6 +15,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
@@ -115,6 +117,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: GLiNetConfigEntry) -> bo
 async def async_unload_entry(hass: HomeAssistant, entry: GLiNetConfigEntry) -> bool:
     """Unload a GL.iNet router."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: GLiNetConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow deleting a client device the router no longer reports as connected."""
+    router_id = entry.unique_id or entry.entry_id
+    if (DOMAIN, router_id) in device.identifiers:
+        return False
+    if entry.state is not ConfigEntryState.LOADED:
+        return False
+    connected = {
+        dr.format_mac(client.mac)
+        for client in entry.runtime_data.coordinator.data.clients.values()
+        if client.connected
+    }
+    return not any(
+        kind == dr.CONNECTION_NETWORK_MAC and value in connected
+        for kind, value in device.connections
+    )
 
 
 def _get_service_entry(hass: HomeAssistant, call: ServiceCall) -> GLiNetConfigEntry:

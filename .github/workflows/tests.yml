@@ -14,12 +14,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff # v6
         with:
-          python-version: "3.13"
+          python-version: "3.14"
+      - name: Install
+        run: uv sync --locked
       - name: Ruff
         run: |
-          uv run --with ruff ruff check .
-          uv run --with ruff ruff format --check .
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+      - name: Mypy
+        run: uv run --no-sync mypy --strict custom_components/glinet_router
       - name: Tests
-        run: uv run --with pytest-homeassistant-custom-component --with passlib pytest -q
+        run: uv run --no-sync python scripts/run_tests.py -q --cov=custom_components.glinet_router
       - name: Compile
-        run: python -m compileall -q custom_components
+        run: uv run --no-sync python -m compileall -q custom_components

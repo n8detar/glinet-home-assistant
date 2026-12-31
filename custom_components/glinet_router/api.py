@@ -7,12 +7,8 @@ import hashlib
 from typing import Any, Final
 
 from aiohttp import ClientSession, ClientTimeout
-from passlib.hash import (  # type: ignore[import-untyped]
-    md5_crypt,
-    sha256_crypt,
-    sha512_crypt,
-)
 
+from .crypt import md5_crypt, sha256_crypt, sha512_crypt
 from .models import (
     WIFI_TX_POWER_OPTIONS,
     RouterSnapshot,
@@ -478,11 +474,11 @@ class GLiNetApiClient:
 def _password_crypt(password: str, salt: str, algorithm: int) -> str:
     """Create the Unix crypt password requested by the challenge."""
     if algorithm == 1:
-        return str(md5_crypt.using(salt=salt).hash(password))
+        return md5_crypt(password, salt)
     if algorithm == 5:
-        return str(sha256_crypt.using(salt=salt, rounds=5000).hash(password))
+        return sha256_crypt(password, salt)
     if algorithm == 6:
-        return str(sha512_crypt.using(salt=salt, rounds=5000).hash(password))
+        return sha512_crypt(password, salt)
     raise GLiNetUnsupportedAlgorithm(f"Unsupported crypt algorithm: {algorithm}")
 
 
