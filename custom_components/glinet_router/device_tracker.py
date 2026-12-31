@@ -6,14 +6,13 @@ from collections.abc import Mapping
 from typing import Any, override
 
 from homeassistant.components.device_tracker import ScannerEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import GLiNetCoordinator
+from .coordinator import GLiNetConfigEntry, GLiNetCoordinator
 from .models import RouterClient
 
 PARALLEL_UPDATES = 0
@@ -21,11 +20,11 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: GLiNetConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up coordinator-backed client trackers."""
-    coordinator: GLiNetCoordinator = entry.runtime_data.coordinator
+    coordinator = entry.runtime_data.coordinator
     known_macs: set[str] = set()
     unique_id_prefix = f"{entry.unique_id or entry.entry_id}_client_"
 
@@ -65,7 +64,7 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
     def __init__(
         self,
         coordinator: GLiNetCoordinator,
-        entry: ConfigEntry,
+        entry: GLiNetConfigEntry,
         mac: str,
     ) -> None:
         super().__init__(coordinator)

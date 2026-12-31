@@ -18,6 +18,14 @@ def build_endpoint(host: str, *, use_ssl: bool) -> str:
     return f"{parsed.scheme}://{parsed.netloc}/rpc"
 
 
+_HARDWARE_ID_KEYS = ("serial", "serial_number", "mac", "mac_address")
+
+
+def has_hardware_id(system_info: dict[str, Any]) -> bool:
+    """Tell whether the router identifies itself independently of its host."""
+    return any(system_info.get(key) for key in _HARDWARE_ID_KEYS)
+
+
 def router_unique_id(system_info: dict[str, Any], host: str) -> str:
     """Hash a stable router identifier before storing it as the unique ID."""
     seed = (

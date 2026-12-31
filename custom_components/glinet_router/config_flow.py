@@ -35,7 +35,7 @@ from .const import (
     MIN_DETECTION_TIME,
     MIN_SCAN_INTERVAL,
 )
-from .util import build_endpoint, router_unique_id
+from .util import build_endpoint, has_hardware_id, router_unique_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,8 +51,8 @@ STEP_USER_SCHEMA = vol.Schema(
 
 
 async def async_validate_input(
-    hass: HomeAssistant, data: dict[str, Any], identity_host: str | None = None
-) -> dict[str, str]:
+    hass: HomeAssistant, data: dict[str, Any]
+) -> dict[str, Any]:
     """Validate credentials without logging or retaining a session ID."""
     endpoint = build_endpoint(data[CONF_HOST], use_ssl=data[CONF_USE_SSL])
     session = async_get_clientsession(hass, verify_ssl=data[CONF_VERIFY_SSL])
@@ -68,7 +68,8 @@ async def async_validate_input(
         title = f"GL.iNet {title.upper()}"
     return {
         "title": title,
-        "unique_id": router_unique_id(info, identity_host or data[CONF_HOST]),
+        "unique_id": router_unique_id(info, data[CONF_HOST]),
+        "hardware_id": has_hardware_id(info),
     }
 
 
@@ -83,11 +84,11 @@ class GLiNetConfigFlow(ConfigFlow, domain=DOMAIN):
         return GLiNetOptionsFlow()
 
     async def _async_try(
-        self, data: dict[str, Any], identity_host: str | None = None
-    ) -> tuple[dict[str, str], dict[str, str]]:
+        self, data: dict[str, Any]
+    ) -> tuple[dict[str, Any], dict[str, str]]:
         """Validate connection data, returning router info or form errors."""
         try:
-            return await async_validate_input(self.hass, data, identity_host), {}
+            return await async_validate_input(self.hass, data), {}
         except GLiNetAuthenticationError:
             return {}, {"base": "invalid_auth"}
         except (GLiNetError, ClientError, TimeoutError, ValueError):
@@ -171,11 +172,12 @@ class GLiNetConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> tuple[ConfigFlowResult | None, dict[str, str]]:
         """Apply new connection data only if it reaches the same router."""
         data = {CONF_USE_SSL: False, CONF_VERIFY_SSL: False, **entry.data, **user_input}
-        # Routers without a serial or MAC are identified by their original host.
-        info, errors = await self._async_try(data, entry.data[CONF_HOST])
+        info, errors = await self._async_try(data)
         if errors:
             return None, errors
-        if entry.unique_id is not None:
+        # A router without a serial or MAC is identified by its first host, so
+        # there is nothing to compare after that host changes.
+        if entry.unique_id is not None and info.get("hardware_id", True):
             await self.async_set_unique_id(info["unique_id"])
             self._abort_if_unique_id_mismatch()
         return self.async_update_reload_and_abort(entry, data=data), {}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import timedelta
 from time import monotonic
 
@@ -30,13 +31,24 @@ from .models import ClientPresenceStore, RouterSnapshot, SmsInboxTracker
 _LOGGER = logging.getLogger(__name__)
 
 
+@dataclass(slots=True)
+class GLiNetRuntimeData:
+    """Runtime objects belonging to one config entry."""
+
+    client: GLiNetApiClient
+    coordinator: GLiNetCoordinator
+
+
+type GLiNetConfigEntry = ConfigEntry[GLiNetRuntimeData]
+
+
 class GLiNetCoordinator(DataUpdateCoordinator[RouterSnapshot]):
     """Coordinate polling and serialized control refreshes."""
 
     def __init__(
         self,
         hass: HomeAssistant,
-        entry: ConfigEntry,
+        entry: GLiNetConfigEntry,
         client: GLiNetApiClient,
     ) -> None:
         self.entry = entry

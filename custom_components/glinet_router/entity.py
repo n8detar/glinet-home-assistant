@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
@@ -12,12 +11,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MANUFACTURER
-from .coordinator import GLiNetCoordinator
+from .coordinator import GLiNetConfigEntry, GLiNetCoordinator
 
 
 @callback
 def async_add_when_supported[DescriptionT: EntityDescription](
-    entry: ConfigEntry,
+    entry: GLiNetConfigEntry,
     coordinator: GLiNetCoordinator,
     async_add_entities: AddConfigEntryEntitiesCallback,
     descriptions: Iterable[DescriptionT],
@@ -48,7 +47,7 @@ class GLiNetEntity(CoordinatorEntity[GLiNetCoordinator]):
     def __init__(
         self,
         coordinator: GLiNetCoordinator,
-        entry: ConfigEntry,
+        entry: GLiNetConfigEntry,
         description: EntityDescription,
     ) -> None:
         super().__init__(coordinator)

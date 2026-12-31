@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from functools import partial
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -31,7 +29,7 @@ from .const import (
     SERVICE_MARK_SMS_READ,
     SERVICE_SEND_SMS,
 )
-from .coordinator import GLiNetCoordinator
+from .coordinator import GLiNetConfigEntry, GLiNetCoordinator, GLiNetRuntimeData
 from .errors import router_action, validation_error
 from .util import build_endpoint
 
@@ -78,17 +76,6 @@ SMS_SERVICES = {
     SERVICE_MARK_SMS_READ: ("mark_read", SMS_MESSAGE_ACTION_SCHEMA),
     SERVICE_DELETE_SMS: ("delete", SMS_MESSAGE_ACTION_SCHEMA),
 }
-
-
-@dataclass(slots=True)
-class GLiNetRuntimeData:
-    """Runtime objects belonging to one config entry."""
-
-    client: GLiNetApiClient
-    coordinator: GLiNetCoordinator
-
-
-GLiNetConfigEntry = ConfigEntry[GLiNetRuntimeData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:

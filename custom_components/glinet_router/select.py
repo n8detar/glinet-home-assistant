@@ -5,12 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import GLiNetCoordinator
+from .coordinator import GLiNetConfigEntry, GLiNetCoordinator
 from .entity import GLiNetEntity, async_add_when_supported
 from .models import PRIORITY_OPTIONS, WIFI_TX_POWER_OPTIONS
 
@@ -52,11 +51,11 @@ WIFI_TX_POWER_SELECTS: tuple[GLiNetWifiTxPowerDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: GLiNetConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up GL.iNet select entities."""
-    coordinator: GLiNetCoordinator = entry.runtime_data.coordinator
+    coordinator = entry.runtime_data.coordinator
     async_add_when_supported(
         entry,
         coordinator,
@@ -78,7 +77,9 @@ async def async_setup_entry(
 class GLiNetInternetPrioritySelect(GLiNetEntity, SelectEntity):
     """Switch Ethernet 1 and cellular between failover positions 2 and 3."""
 
-    def __init__(self, coordinator: GLiNetCoordinator, entry: ConfigEntry) -> None:
+    def __init__(
+        self, coordinator: GLiNetCoordinator, entry: GLiNetConfigEntry
+    ) -> None:
         super().__init__(coordinator, entry, INTERNET_PRIORITY)
         self._attr_options = list(PRIORITY_OPTIONS)
 
@@ -106,7 +107,7 @@ class GLiNetWifiTxPowerSelect(GLiNetEntity, SelectEntity):
     def __init__(
         self,
         coordinator: GLiNetCoordinator,
-        entry: ConfigEntry,
+        entry: GLiNetConfigEntry,
         description: GLiNetWifiTxPowerDescription,
     ) -> None:
         super().__init__(coordinator, entry, description)
