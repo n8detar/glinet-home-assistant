@@ -41,7 +41,7 @@ Authentication is based on the algorithm advertised by the router challenge. The
 - Receive and send SMS from automations.
 - Track which devices are connected for presence detection.
 
-Home Assistant 2026.12.4 or newer is required; it is the oldest version the test suite passes on.
+Home Assistant 2026.12.2 or newer is required; it is the oldest version the test suite passes on.
 
 ## Installation
 
