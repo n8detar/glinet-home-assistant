@@ -5,6 +5,8 @@ from typing import Final
 DOMAIN: Final = "glinet_router"
 MANUFACTURER: Final = "GL.iNet"
 MAX_SMS_MESSAGE_ID_LENGTH: Final = 128
+MAX_SMS_PART_LENGTH: Final = 160
+MAX_SMS_MESSAGE_LENGTH: Final = 1000
 DEFAULT_NAME: Final = "GL.iNet Router"
 DEFAULT_HOST: Final = "192.168.8.1"
 DEFAULT_USERNAME: Final = "root"

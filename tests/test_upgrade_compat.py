@@ -24,6 +24,9 @@ pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 ROOT = Path(__file__).parent
 MAIN = json.loads((ROOT / "main_entities.json").read_text())
+ADDED_SINCE_MAIN = {
+    ("button", f"{ROUTER_ID}_delete_all_sent_sms"): "Delete all sent SMS"
+}
 COMPONENT = ROOT.parent / "custom_components" / "glinet_router"
 CAPABILITIES = {
     "router",
@@ -73,11 +76,15 @@ async def test_unique_ids_names_and_device_match_main(hass, monkeypatch) -> None
             er.async_get(hass), entry.entry_id
         )
     }
-    assert registered == {
-        (platform, f"{ROUTER_ID}_{key}"): value["name"]
-        for platform, entities in MAIN.items()
-        for key, value in entities.items()
-    }
+    assert (
+        registered
+        == {
+            (platform, f"{ROUTER_ID}_{key}"): value["name"]
+            for platform, entities in MAIN.items()
+            for key, value in entities.items()
+        }
+        | ADDED_SINCE_MAIN
+    )
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     assert [device.identifiers for device in devices] == [{(DOMAIN, ROUTER_ID)}]
 
@@ -149,4 +156,4 @@ async def test_capability_appearing_later_adds_entities_once(hass, monkeypatch) 
 
     assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == sum(
         len(entities) for entities in MAIN.values()
-    )
+    ) + len(ADDED_SINCE_MAIN)

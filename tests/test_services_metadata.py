@@ -25,19 +25,19 @@ def test_send_sms_documents_phone_number_format() -> None:
     assert phone_number["example"] == "+1XXXXXXXXXX"
 
 
-def test_send_sms_documents_and_enforces_160_character_limit() -> None:
+def test_send_sms_documents_splitting_and_enforces_total_limit() -> None:
     services = yaml.safe_load(SERVICES_PATH.read_text())
     message = services["send_sms"]["fields"]["message"]
 
     assert "160 characters" in message["description"]
     assert (
-        SEND_SMS_SCHEMA({ATTR_PHONE_NUMBER: "+15555550100", ATTR_MESSAGE: "x" * 160})[
+        SEND_SMS_SCHEMA({ATTR_PHONE_NUMBER: "+15555550100", ATTR_MESSAGE: "x" * 1000})[
             ATTR_MESSAGE
         ]
-        == "x" * 160
+        == "x" * 1000
     )
     with pytest.raises(vol.Invalid):
-        SEND_SMS_SCHEMA({ATTR_PHONE_NUMBER: "+155****0100", ATTR_MESSAGE: "x" * 161})
+        SEND_SMS_SCHEMA({ATTR_PHONE_NUMBER: "+155****0100", ATTR_MESSAGE: "x" * 1001})
 
 
 def test_sms_inbox_actions_document_event_message_identifier() -> None:

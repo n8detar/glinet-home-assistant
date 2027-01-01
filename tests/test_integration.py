@@ -122,6 +122,7 @@ async def test_setup_creates_entities_and_service(
         "hashed-router-id_reconnect_cellular",
         "hashed-router-id_mark_all_sms_read",
         "hashed-router-id_delete_all_read_sms",
+        "hashed-router-id_delete_all_sent_sms",
         "hashed-router-id_wifi_2g_enabled_control",
         "hashed-router-id_wifi_5g_enabled_control",
         "hashed-router-id_wifi_2g_tx_power",
@@ -465,6 +466,7 @@ async def test_sms_buttons_survive_initial_inbox_poll_failure(
     for unique_id in (
         "hashed-router-id_mark_all_sms_read",
         "hashed-router-id_delete_all_read_sms",
+        "hashed-router-id_delete_all_sent_sms",
     ):
         assert registry.async_get_entity_id("button", DOMAIN, unique_id) is not None
 
@@ -544,7 +546,7 @@ async def test_oversized_sms_is_rejected_before_router_io(hass, monkeypatch) -> 
         await hass.services.async_call(
             DOMAIN,
             "send_sms",
-            {"phone_number": "+1XXXXXXXXXX", "message": "x" * 161},
+            {"phone_number": "+1XXXXXXXXXX", "message": "x" * 1001},
             blocking=True,
         )
 

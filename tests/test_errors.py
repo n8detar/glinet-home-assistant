@@ -34,6 +34,7 @@ WRITES = (
     "async_reconnect_cellular",
     "async_mark_all_sms_read",
     "async_delete_all_read_sms",
+    "async_delete_all_sent_sms",
     "async_mark_sms_read",
     "async_delete_sms",
     "async_send_sms",
@@ -78,6 +79,7 @@ async def test_every_control_reaches_the_client(hass, client) -> None:
         "async_reconnect_cellular": (),
         "async_mark_all_sms_read": (),
         "async_delete_all_read_sms": (),
+        "async_delete_all_sent_sms": (),
     }
     for name, args in calls.items():
         await getattr(coordinator, name)(*args)
@@ -210,6 +212,7 @@ async def test_entity_controls_and_availability(hass, client) -> None:
         ("reconnect_cellular", "async_reconnect_cellular"),
         ("mark_all_sms_read", "async_mark_all_sms_read"),
         ("delete_all_read_sms", "async_delete_all_read_sms"),
+        ("delete_all_sent_sms", "async_delete_all_sent_sms"),
     ):
         await _button(entry, key).async_press()
         assert client[method].await_count == 1
@@ -230,3 +233,31 @@ async def test_send_sms_action_reaches_the_modem(hass, client) -> None:
     client["async_send_sms"].assert_awaited_once_with(
         bus="test-bus", phone_number="000", message="x"
     )
+
+
+async def test_long_sms_is_sent_as_ordered_parts(hass, client) -> None:
+    await _async_setup(hass)
+    await hass.services.async_call(
+        DOMAIN,
+        "send_sms",
+        {"phone_number": "000", "message": "word " * 60},
+        blocking=True,
+    )
+    bodies = [
+        call.kwargs["message"] for call in client["async_send_sms"].await_args_list
+    ]
+    assert [body[:6] for body in bodies] == ["(1/2) ", "(2/2) "]
+    assert all(len(body) <= 160 for body in bodies)
+
+
+async def test_long_sms_stops_at_the_first_failed_part(hass, client) -> None:
+    await _async_setup(hass)
+    client["async_send_sms"].side_effect = GLiNetError("x")
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            DOMAIN,
+            "send_sms",
+            {"phone_number": "000", "message": "x" * 400},
+            blocking=True,
+        )
+    assert client["async_send_sms"].await_count == 1

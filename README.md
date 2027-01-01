@@ -123,7 +123,7 @@ Nothing is changed on the router.
 - The router is not discovered automatically; add it by address. If its address changes, use **Reconfigure** or a DHCP reservation.
 - Only the GL-X3000 on firmware 4.8.3 has been tested.
 - Data is only as fresh as the last poll.
-- SMS messages are limited to 160 characters.
+- SMS messages longer than 160 characters are sent as several numbered messages, up to 1000 characters in total.
 - The integration provides actions and the `glinet_router_sms_received` event, but no triggers or conditions of its own.
 
 ## Troubleshooting
@@ -287,7 +287,7 @@ data:
 
 Use E.164 international format: `+`, the country code, and digits only. For a US or Canadian destination, use `+1` immediately followed by the 10-digit number (`+1XXXXXXXXXX`). The integration sends the value to the router unchanged and does not remove spaces, parentheses, or hyphens.
 
-Messages are limited to 160 characters, matching the GL.iNet WebUI limit. The action rejects longer bodies before sending them to the router.
+A message over 160 characters, the GL.iNet WebUI limit, is split at spaces or line breaks and sent in order as numbered parts such as `(1/2) ...`. If one part fails, the action stops and reports an error, so earlier parts may already be sent. Bodies over 1000 characters are rejected before anything is sent.
 
 The integration also provides:
 
@@ -295,6 +295,7 @@ The integration also provides:
 - `glinet_router.delete_sms`, which permanently deletes one explicitly identified message and cannot be undone.
 - A disabled-by-default **Mark all SMS read** button, which updates only unread received messages.
 - A disabled-by-default **Delete all read SMS** button, which permanently deletes every message the router marks read.
+- A disabled-by-default **Delete all sent SMS** button, which permanently deletes the router's copies of sent messages.
 
 When inbox support is available, each normal coordinator poll checks `modem.get_sms_list`. After establishing an initial baseline, a newly observed received message fires `glinet_router_sms_received` once per integration runtime. Existing messages do not replay at setup or reload. The event data is:
 
@@ -310,7 +311,7 @@ Inbox records are processed transiently and are not added to coordinator data, e
 
 ### Example: forward received SMS to a fixed number
 
-This automation forwards newly received messages to one configured destination, marks each exact source message read, and then permanently deletes it. Replace the placeholder with your destination in E.164 format. The event-provided `config_entry_id` routes every action to the same router that received the message. The explicit slice keeps the sender prefix and body within the router's 160-character limit.
+This automation forwards newly received messages to one configured destination, marks each exact source message read, and then permanently deletes it. Replace the placeholder with your destination in E.164 format. The event-provided `config_entry_id` routes every action to the same router that received the message. A long message arrives as several numbered parts.
 
 Keep the actions in this order and do not enable `continue_on_error`: if forwarding fails, Home Assistant stops the sequence before the source is marked or deleted. A successful `send_sms` action means the router accepted the request; it does **not** prove carrier delivery. This example can therefore delete the source even when the forwarded SMS never reaches the destination—omit `delete_sms` if retaining the source is more important. **`glinet_router.delete_sms` is permanent and irreversible.** Marking the message read immediately before deleting it is redundant for the final inbox state, but both actions are included to demonstrate specific-message control with the event-provided `message_id`. Queued mode allows up to ten active or queued runs; Home Assistant rejects additional triggers while that bound is full, leaving their source messages untouched on the router.
 
@@ -328,7 +329,7 @@ actions:
       config_entry_id: "{{ trigger.event.data.config_entry_id }}"
       phone_number: "+1XXXXXXXXXX"
       message: >-
-        {{ ((trigger.event.data.from | default('Unknown sender', true)) ~ ': ' ~ trigger.event.data.message)[:160] }}
+        {{ (trigger.event.data.from | default('Unknown sender', true)) ~ ': ' ~ trigger.event.data.message }}
   - action: glinet_router.mark_sms_read
     data:
       config_entry_id: "{{ trigger.event.data.config_entry_id }}"
@@ -341,7 +342,7 @@ mode: queued
 max: 10
 ```
 
-Another option is an AI-assisted autoresponder: pass `trigger.event.data.message` to `conversation.process`, capture its `response_variable`, and send the response to the originating number. If you build that workflow, verify the event has a usable sender, normalize it to valid E.164, allowlist trusted senders, use an Assist agent without Home Assistant control capabilities, handle empty responses, and enforce the 160-character limit in the automation rather than relying only on the prompt. Incoming SMS is untrusted input, and both automation traces and the conversation provider may retain its contents.
+Another option is an AI-assisted autoresponder: pass `trigger.event.data.message` to `conversation.process`, capture its `response_variable`, and send the response to the originating number. If you build that workflow, verify the event has a usable sender, normalize it to valid E.164, allowlist trusted senders, use an Assist agent without Home Assistant control capabilities, handle empty responses, and limit the reply length in the automation rather than relying only on the prompt. Incoming SMS is untrusted input, and both automation traces and the conversation provider may retain its contents.
 
 ## Privacy and diagnostics
 
