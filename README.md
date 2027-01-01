@@ -30,7 +30,7 @@ A privacy-conscious Home Assistant custom integration for GL.iNet firmware 4.x r
 
 ## Versioning
 
-Starting with `2026.8.0`, releases use Home Assistant-style calendar versions: `YYYY.M.patch`. The year and month identify the release line, and the patch number starts at `0` and increments for follow-up releases in that month. This does not imply a release every month.
+Starting with `2026.8.0`, releases use calendar versions: `YYYY.MM.patch` (two-digit month since `2027.01.0`). The year and month identify the release line, and the patch number starts at `0` and increments for follow-up releases in that month. This does not imply a release every month.
 
 Authentication is based on the algorithm advertised by the router challenge. The password is stored only in Home Assistant's config-entry storage. The temporary SID exists only in memory.
 
@@ -199,7 +199,7 @@ Connected clients are exposed as default-enabled `device_tracker` entities using
 - Normalized connection type (`wireless`, `wired`, `remote`, or `unknown`)
 - Blocked and remote-client status
 
-The platform polls the local `clients.get_list` RPC because GL.iNet firmware does not provide UniFi-style push events. A client that briefly disappears or reports offline remains `home` for the configured detection period (five minutes by default), then changes to `not_home`. Clients that are already historical/offline on the first poll do not create entities. Each tracker belongs to a device identified by the client's MAC address. A client that is no longer connected can be deleted from its device page; it is added again if it reconnects.
+The platform polls the local `clients.get_list` RPC because GL.iNet firmware does not provide UniFi-style push events. A client that briefly disappears or reports offline remains `home` for the configured detection period (five minutes by default), then changes to `not_home`. Clients that are already historical/offline on the first poll do not create entities. Each tracker belongs to a device identified by the client's MAC address and takes that device's name, so renaming the device renames the tracker. A client that is no longer connected can be deleted from its device page; it is added again if it reconnects.
 
 Under **Settings → Devices & services → GL.iNet Router → Configure**, you can disable all client tracking, exclude wired clients, ignore randomized/locally administered wireless MAC addresses, or change the detection period. Client tracker states and attributes may be retained by Home Assistant Recorder; disable client tracking if you do not want those local identities stored. Existing entity-registry enable/disable choices are preserved across upgrades.
 
