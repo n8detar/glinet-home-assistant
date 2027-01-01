@@ -93,14 +93,17 @@ def test_sms_inbox_tracker_suppresses_startup_and_emits_new_inbound_once() -> No
                 {"name": "existing", "body": "old", "type": 0, "status": 0},
                 {"name": "new-inbound", "body": "new", "type": 0, "status": 0},
                 {"name": "new-inbound", "body": "duplicate", "type": 0, "status": 0},
+                {"name": "short-code", "body": "new", "type": 2, "status": 0},
                 {"name": "new-outbound", "body": "sent", "type": 1, "status": 2},
+                {"name": "untyped-outbound", "body": "sent", "status": 2},
             ]
         }
     )
 
     assert tracker.process(initial) == []
     assert [message.message_id for message in tracker.process(current)] == [
-        "new-inbound"
+        "new-inbound",
+        "short-code",
     ]
     assert tracker.process(current) == []
 

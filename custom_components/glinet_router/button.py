@@ -61,6 +61,14 @@ BUTTONS: tuple[GLiNetButtonDescription, ...] = (
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
     ),
+    GLiNetButtonDescription(
+        key="delete_all_sent_sms",
+        action="delete_all_sent_sms",
+        required_capability="sms_inbox",
+        discovery_capability="sms",
+        entity_category=EntityCategory.CONFIG,
+        entity_registry_enabled_default=False,
+    ),
 )
 
 
@@ -106,5 +114,7 @@ class GLiNetButton(GLiNetEntity, ButtonEntity):
             await self.coordinator.async_reconnect_cellular()
         elif self.entity_description.action == "mark_all_sms_read":
             await self.coordinator.async_mark_all_sms_read()
+        elif self.entity_description.action == "delete_all_sent_sms":
+            await self.coordinator.async_delete_all_sent_sms()
         else:
             await self.coordinator.async_delete_all_read_sms()

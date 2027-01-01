@@ -397,7 +397,7 @@ class GLiNetApiClient:
         async with self._write_lock:
             messages = await self.async_get_sms_messages()
             for message in messages:
-                if message.message_type == 0 and message.status == 0:
+                if message.inbound and message.status == 0:
                     await self.async_call(
                         "modem",
                         "set_sms",
@@ -407,6 +407,10 @@ class GLiNetApiClient:
     async def async_delete_all_read_sms(self) -> None:
         """Delete all SMS messages the router currently marks read."""
         await self._async_serialized_call("modem", "remove_sms", {"scope": 1})
+
+    async def async_delete_all_sent_sms(self) -> None:
+        """Delete all SMS messages the router has sent."""
+        await self._async_serialized_call("modem", "remove_sms", {"scope": 13})
 
     async def async_set_tailscale(self, key: str, enabled: bool) -> None:
         """Change one allowlisted Tailscale setting while preserving the others."""

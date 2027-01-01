@@ -22,7 +22,7 @@ send_sms:
         text:
     message:
       name: Message
-      description: SMS body. Maximum 160 characters, matching the GL.iNet WebUI limit.
+      description: SMS body, up to 1000 characters. Anything over 160 characters is sent as several numbered messages.
       required: true
       selector:
         text:

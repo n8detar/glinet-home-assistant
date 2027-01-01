@@ -170,3 +170,9 @@ class GLiNetCoordinator(DataUpdateCoordinator[RouterSnapshot]):
         with router_action(self.hass, self.entry):
             await self.client.async_delete_all_read_sms()
         await self.async_request_refresh()
+
+    async def async_delete_all_sent_sms(self) -> None:
+        """Delete every SMS the router has sent, then refresh state."""
+        with router_action(self.hass, self.entry):
+            await self.client.async_delete_all_sent_sms()
+        await self.async_request_refresh()

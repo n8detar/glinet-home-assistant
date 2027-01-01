@@ -358,10 +358,13 @@ async def test_mark_all_sms_read_updates_only_unread_inbound_messages() -> None:
                     "list": [
                         {"name": "unread", "type": 0, "status": 0},
                         {"name": "already-read", "type": 0, "status": 1},
+                        {"name": "unread-other-type", "type": 2, "status": 0},
                         {"name": "sent", "type": 1, "status": 2},
+                        {"name": "sent-untyped", "status": 2},
                     ]
                 }
             },
+            {"result": []},
             {"result": []},
         ]
     )
@@ -379,6 +382,7 @@ async def test_mark_all_sms_read_updates_only_unread_inbound_messages() -> None:
     assert calls == [
         ["modem", "get_sms_list", {}],
         ["modem", "set_sms", {"name": "unread", "status": 1}],
+        ["modem", "set_sms", {"name": "unread-other-type", "status": 1}],
     ]
 
 
@@ -399,6 +403,26 @@ async def test_delete_all_read_sms_uses_read_scope() -> None:
         "modem",
         "remove_sms",
         {"scope": 1},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_delete_all_sent_sms_uses_sent_scope() -> None:
+    session = FakeSession([{"result": []}])
+    client = GLiNetApiClient(
+        endpoint="http://router.test/rpc",
+        username="root",
+        password="secret",
+        session=session,
+    )
+    client._sid = "test-sid"
+
+    await client.async_delete_all_sent_sms()
+
+    assert session.requests[0]["json"]["params"][1:] == [
+        "modem",
+        "remove_sms",
+        {"scope": 13},
     ]
 
 

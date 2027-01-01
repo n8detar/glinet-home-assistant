@@ -181,6 +181,9 @@
       },
       "delete_all_read_sms": {
         "default": "mdi:delete-sweep-outline"
+      },
+      "delete_all_sent_sms": {
+        "default": "mdi:delete-sweep-outline"
       }
     },
     "select": {

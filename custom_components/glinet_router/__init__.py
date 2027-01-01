@@ -27,13 +27,15 @@ from .const import (
     CONF_USE_SSL,
     DOMAIN,
     MAX_SMS_MESSAGE_ID_LENGTH,
+    MAX_SMS_MESSAGE_LENGTH,
+    MAX_SMS_PART_LENGTH,
     SERVICE_DELETE_SMS,
     SERVICE_MARK_SMS_READ,
     SERVICE_SEND_SMS,
 )
 from .coordinator import GLiNetConfigEntry, GLiNetCoordinator, GLiNetRuntimeData
 from .errors import router_action, validation_error
-from .util import build_endpoint
+from .util import build_endpoint, split_sms
 
 PLATFORMS: tuple[Platform, ...] = (
     Platform.SENSOR,
@@ -51,7 +53,9 @@ SEND_SMS_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
         vol.Required(ATTR_PHONE_NUMBER): vol.All(cv.string, vol.Length(min=3, max=32)),
-        vol.Required(ATTR_MESSAGE): vol.All(cv.string, vol.Length(min=1, max=160)),
+        vol.Required(ATTR_MESSAGE): vol.All(
+            cv.string, vol.Length(min=1, max=MAX_SMS_MESSAGE_LENGTH)
+        ),
     }
 )
 
@@ -173,8 +177,7 @@ async def _async_handle_sms_action(
     if not isinstance(bus, str):
         raise validation_error("no_sms_modem")
     with router_action(hass, entry):
-        await client.async_send_sms(
-            bus=bus,
-            phone_number=call.data[ATTR_PHONE_NUMBER],
-            message=call.data[ATTR_MESSAGE],
-        )
+        for part in split_sms(call.data[ATTR_MESSAGE], MAX_SMS_PART_LENGTH):
+            await client.async_send_sms(
+                bus=bus, phone_number=call.data[ATTR_PHONE_NUMBER], message=part
+            )

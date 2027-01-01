@@ -80,6 +80,17 @@ class SmsMessage:
     message_type: int | None
     status: int | None
 
+    @property
+    def inbound(self) -> bool:
+        """Return whether the router received this message.
+
+        Received messages carry a type (0 or 2 observed) and a read state. Messages
+        sent by the router carry no type, or a status other than unread/read.
+        """
+        return self.message_type == 0 or (
+            self.message_type is not None and self.status in (0, 1)
+        )
+
 
 @dataclass(slots=True)
 class SmsInboxTracker:
@@ -105,7 +116,7 @@ class SmsInboxTracker:
             if message.message_id in seen_ids:
                 continue
             seen_ids.add(message.message_id)
-            if message.message_type == 0:
+            if message.inbound:
                 new_messages.append(message)
         self._known_ids = seen_ids
         return new_messages

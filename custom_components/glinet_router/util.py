@@ -36,3 +36,24 @@ def router_unique_id(system_info: dict[str, Any], host: str) -> str:
         or host.lower()
     )
     return hashlib.sha256(str(seed).encode()).hexdigest()[:20]
+
+
+def split_sms(message: str, limit: int) -> list[str]:
+    """Split a long SMS body at whitespace into numbered parts within the limit."""
+    if len(message) <= limit or not message.strip():
+        return [message[:limit]]
+    room = limit - len("(99/99) ")
+    parts: list[str] = []
+    rest = message.strip()
+    while len(rest) > room:
+        window = rest[: room + 1]
+        cut = max(window.rfind(" "), window.rfind("\n"))
+        if cut <= 0:
+            cut = room
+        parts.append(rest[:cut].rstrip())
+        rest = rest[cut:].lstrip()
+    if rest:
+        parts.append(rest)
+    if len(parts) == 1:
+        return parts
+    return [f"({number}/{len(parts)}) {part}" for number, part in enumerate(parts, 1)]
