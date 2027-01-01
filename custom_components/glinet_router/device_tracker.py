@@ -62,7 +62,8 @@ async def async_setup_entry(
 class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
     """A router client using UniFi-style scanner semantics."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
+    _attr_name = None
 
     def __init__(
         self,
@@ -72,6 +73,7 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
         known_macs: set[str],
     ) -> None:
         super().__init__(coordinator)
+        self._entry_id = entry.entry_id
         self._mac = mac
         self._known_macs = known_macs
         router_id = entry.unique_id or entry.entry_id
@@ -91,6 +93,21 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
             if name
             else DeviceInfo(connections=connections)
         )
+        self._device_name = name
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        """Rename the device, which names this entity, when the client is renamed."""
+        client = self._client
+        if client and client.name and client.name != self._device_name:
+            self._device_name = client.name
+            dr.async_get(self.hass).async_get_or_create(
+                config_entry_id=self._entry_id,
+                connections={(dr.CONNECTION_NETWORK_MAC, self._mac)},
+                name=client.name,
+            )
+        super()._handle_coordinator_update()
 
     @override
     async def async_will_remove_from_hass(self) -> None:
@@ -113,12 +130,6 @@ class GLiNetClientTracker(CoordinatorEntity[GLiNetCoordinator], ScannerEntity):
     def entity_registry_enabled_default(self) -> bool:
         """Keep newly discovered GL.iNet clients enabled by default."""
         return True
-
-    @property
-    @override
-    def name(self) -> str:
-        client = self._client
-        return client.name if client and client.name else self._mac
 
     @property
     @override

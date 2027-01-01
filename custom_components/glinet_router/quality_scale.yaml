@@ -1,5 +1,6 @@
 # Self-assessment against the Integration Quality Scale.
-# has-entity-name (Bronze) is todo, so manifest.json declares no quality_scale.
+# Every Bronze and Silver rule is done or exempt. The two Gold discovery rules are
+# todo, so the integration is Silver overall.
 rules:
   # Bronze
   action-setup:
@@ -48,8 +49,8 @@ rules:
     status: done
     comment: "Router-scoped unique IDs."
   has-entity-name:
-    status: todo
-    comment: "Client device trackers set has_entity_name False so existing entity names stay the same. All other entities use it."
+    status: done
+    comment: "Set on every entity. A client tracker is the main entity of its device and takes the device's name."
   runtime-data:
     status: done
     comment: "entry.runtime_data with a typed config entry."
@@ -141,7 +142,7 @@ rules:
     comment: "Signal sensors and disruptive controls are disabled; client trackers stay enabled, as before."
   entity-translations:
     status: done
-    comment: "strings.json; client tracker names are the client's own name."
+    comment: "strings.json; client trackers take their device's name."
   exception-translations:
     status: done
     comment: "All raised Home Assistant errors use translation keys."

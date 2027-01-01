@@ -24,10 +24,10 @@ def _client(mac: str, name: str | None, connected: bool) -> RouterClient:
     return RouterClient(mac, name, None, connected, None, False, False)
 
 
-async def test_client_trackers_match_the_previous_release(
+async def test_client_trackers_keep_their_ids_and_use_the_device_name(
     hass, monkeypatch, caplog
 ) -> None:
-    """Expected values were recorded by running this setup against ecfb792."""
+    """Entity and unique IDs are those recorded at ecfb792; names come from devices."""
     snapshot = RouterSnapshot(
         clients={
             SHARED: _client(SHARED, "phone", True),
@@ -76,7 +76,9 @@ async def test_client_trackers_match_the_previous_release(
         entity_id = f"device_tracker.{object_id}"
         registered = entities.async_get(entity_id)
         assert registered.unique_id == f"{ROUTER_ID}_client_{mac}"
-        assert registered.original_name == name
+        assert registered.has_entity_name
+        assert registered.original_name is None
+        assert hass.states.get(entity_id).attributes["friendly_name"] == name
         assert registered.disabled_by is None
         found[mac] = devices.async_get(registered.device_id)
         assert found[mac].name == name
@@ -123,3 +125,25 @@ async def test_deleted_client_returns_when_it_reconnects(hass, monkeypatch) -> N
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert entities.async_get_entity_id("device_tracker", "glinet_router", unique_id)
+
+
+async def test_renamed_client_renames_its_device_and_tracker(hass, monkeypatch) -> None:
+    get_snapshot = AsyncMock(
+        return_value=RouterSnapshot(clients={NEW: _client(NEW, None, True)})
+    )
+    monkeypatch.setattr(GLiNetApiClient, "async_get_snapshot", get_snapshot)
+    entry = mock_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entity_id = "device_tracker.02_00_00_00_00_03"
+    assert hass.states.get(entity_id).attributes["friendly_name"] == NEW
+
+    get_snapshot.return_value = RouterSnapshot(
+        clients={NEW: _client(NEW, "laptop", True)}
+    )
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).attributes["friendly_name"] == "laptop"
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert [device.name for device in devices] == ["laptop"]
